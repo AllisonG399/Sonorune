@@ -1,0 +1,16 @@
+# Changelog
+
+All notable changes to Sonorune are documented in this file.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [Unreleased]
+
+### Added
+
+- Gradle multi-module build (`core`, `infrastructure`, `app`) with Kotlin DSL, a version catalog, and a shared `buildSrc` convention plugin.
+- JavaFX 21 application entry point and main window.
+- Code quality tooling: Spotless (google-java-format, AOSP style), SpotBugs, and JaCoCo coverage reports.
+- GitHub Actions CI workflow and weekly Dependabot updates.
+- Architecture overview and ADRs 0001–0004 (module boundaries, Java and JavaFX versions, SQLite with JDBC and Flyway, MIT license).
+- Community files: contributing guide, security policy, code of conduct, changelog, and issue and pull request templates.
