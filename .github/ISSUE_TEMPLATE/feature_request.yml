@@ -1,0 +1,34 @@
+name: Feature request
+description: Suggest an improvement or a new feature.
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Sonorune's MVP is a reliable, private, locally stored record of the five most recently played songs, with artwork, title, artist, and album. Analytics, social features, cloud sync, accounts, and extra providers are out of scope for now, but ideas for after the MVP are still welcome.
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem would this solve?
+      description: Describe the situation or need, not just the solution.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed solution
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Checks
+      options:
+        - label: I searched the existing issues for a similar request.
+          required: true
+        - label: This feature keeps my data local and private, with no telemetry or required accounts.
+          required: true
