@@ -1,4 +1,2 @@
-/**
- * JavaFX application entry point and lifecycle.
- */
+/** JavaFX application entry point and lifecycle. */
 package com.sonorune.app;

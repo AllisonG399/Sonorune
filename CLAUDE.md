@@ -12,7 +12,7 @@ Guidance for Claude Code when working in this repository.
 
 ## Current Status
 
-- Phase 1 (Project Foundation) is in progress. Done so far: Gradle multi-module build, package layout, and a minimal JavaFX window ([ADR 0001](docs/decisions/0001-module-boundaries.md)). Still to do: Spotless, SpotBugs, JaCoCo, CI workflow, and the foundational docs.
+- Phase 1 (Project Foundation) is in progress. Done so far: Gradle multi-module build, package layout, the JavaFX entry point and window, Spotless, SpotBugs, JaCoCo, the GitHub Actions CI workflow, Dependabot, the [architecture overview](docs/architecture/overview.md), and ADRs 0001–0004. Still to do: CONTRIBUTING, SECURITY, CODE_OF_CONDUCT, CHANGELOG, and issue/PR templates.
 - Work through phases and milestones in order. Finish and validate each milestone before starting unrelated features.
 
 ## Tech Stack
@@ -29,8 +29,8 @@ Guidance for Claude Code when working in this repository.
 | JSON | Jackson |
 | Logging | SLF4J + Logback |
 | Tests | JUnit Jupiter (JUnit 6 platform), Mockito (attached as a javaagent), AssertJ, JaCoCo |
-| Quality | Spotless (formatting), SpotBugs |
-| CI | GitHub Actions |
+| Quality | Spotless with google-java-format **AOSP style (4-space indent)**, pinned to 1.28.0 (newer versions fail in Spotless). SpotBugs on main code only; any finding fails the build. Suppressions go in `config/spotbugs/exclude.xml` with a reason |
+| CI | GitHub Actions (`.github/workflows/ci.yml`: spotlessCheck + build on JDK 21), Dependabot weekly |
 | Packaging | jpackage |
 
 **Do not introduce** Spring/Spring Boot, a DI framework, an ORM, or a connection pool. Use plain constructor injection, wired by hand in the app module. Add a new third-party dependency only when it solves a real problem, and say why.
@@ -121,10 +121,10 @@ Network, DB, and image work must never run on the JavaFX Application Thread. Use
 ## Commands
 
 Always use the wrapper. On Windows, `gradlew.bat` works from PowerShell and `./gradlew` from Git Bash.
-- `./gradlew build`: compile all modules and run all tests
+- `./gradlew build`: compile all modules, run spotlessCheck, SpotBugs, and all tests, and write JaCoCo reports (this is what CI runs)
 - `./gradlew test`: run tests (`./gradlew :core:test` runs a single module)
 - `./gradlew :app:run`: launch the app
-- (Not set up yet) `./gradlew spotlessApply` / `spotlessCheck`: apply or check formatting
+- `./gradlew spotlessApply`: reformat code. **Run it before committing**, or CI fails on formatting.
 
 ## Git & Workflow
 
@@ -155,7 +155,7 @@ Confirm these with the user and record each one as an ADR. Don't assume an answe
 - GitHub music card in the first release?
 - JPMS / `module-info.java` for jpackage (revisit in Phase 8)
 
-Settled: license is **MIT**. Java 21 + JavaFX 21 LTS, the three-module layout, and the Kotlin DSL are recorded in ADR 0001.
+Settled (see `docs/decisions/`): the three-module layout and Kotlin DSL (0001), Java 21 + JavaFX 21 LTS (0002), SQLite + JDBC + Flyway (0003), and the MIT license (0004).
 
 ## Third-Party Rights
 

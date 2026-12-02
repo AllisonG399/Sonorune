@@ -1,4 +1,2 @@
-/**
- * View navigation and switching between screens.
- */
+/** View navigation and switching between screens. */
 package com.sonorune.app.navigation;
