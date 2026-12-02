@@ -1,0 +1,8 @@
+.root-pane {
+    -fx-background-color: #121212;
+}
+
+.app-title {
+    -fx-text-fill: #f2f2f2;
+    -fx-font-size: 24px;
+}
