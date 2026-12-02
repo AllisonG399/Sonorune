@@ -12,7 +12,7 @@ Guidance for Claude Code when working in this repository.
 
 ## Current Status
 
-- Phase 1 (Project Foundation) is in progress. Done so far: Gradle multi-module build, package layout, the JavaFX entry point and window, Spotless, SpotBugs, JaCoCo, the GitHub Actions CI workflow, Dependabot, the [architecture overview](docs/architecture/overview.md), and ADRs 0001–0004. Still to do: CONTRIBUTING, SECURITY, CODE_OF_CONDUCT, CHANGELOG, and issue/PR templates.
+- Phase 1 (Project Foundation) is in progress. Done so far: Gradle multi-module build, package layout, the JavaFX entry point and window, Spotless, SpotBugs, JaCoCo, the GitHub Actions CI workflow, Dependabot, the [architecture overview](docs/architecture/overview.md), and ADRs 0001–0004. Community files (CONTRIBUTING, SECURITY, CODE_OF_CONDUCT, CHANGELOG, issue/PR templates) are on `docs/community-files`; M1 is complete once that merges into `develop`.
 - Work through phases and milestones in order. Finish and validate each milestone before starting unrelated features.
 
 ## Tech Stack
@@ -30,7 +30,7 @@ Guidance for Claude Code when working in this repository.
 | Logging | SLF4J + Logback |
 | Tests | JUnit Jupiter (JUnit 6 platform), Mockito (attached as a javaagent), AssertJ, JaCoCo |
 | Quality | Spotless with google-java-format **AOSP style (4-space indent)**, pinned to 1.28.0 (newer versions fail in Spotless). SpotBugs on main code only; any finding fails the build. Suppressions go in `config/spotbugs/exclude.xml` with a reason |
-| CI | GitHub Actions (`.github/workflows/ci.yml`: spotlessCheck + build on JDK 21), Dependabot weekly |
+| CI | GitHub Actions (`.github/workflows/ci.yml`: spotlessCheck + build on JDK 21), Dependabot weekly (targets `develop`) |
 | Packaging | jpackage |
 
 **Do not introduce** Spring/Spring Boot, a DI framework, an ORM, or a connection pool. Use plain constructor injection, wired by hand in the app module. Add a new third-party dependency only when it solves a real problem, and say why.
@@ -128,7 +128,8 @@ Always use the wrapper. On Windows, `gradlew.bat` works from PowerShell and `./g
 
 ## Git & Workflow
 
-- Never commit directly to `main`. Use focused feature branches (for example `feat/...`, `chore/...`, `fix/...`) and open PRs against `main`.
+- `develop` is the integration branch; `main` is release-only. Never commit to, merge into, or open PRs against `main`.
+- Branch from `develop` with focused feature branches (for example `feat/...`, `chore/...`, `fix/...`, `docs/...`) and open PRs against `develop`. The maintainer merges; don't merge PRs yourself.
 - Write meaningful commit messages, one logical change per commit.
 - Record architectural decisions as ADRs in `docs/decisions/`.
 - Keep docs in sync with the implementation.
