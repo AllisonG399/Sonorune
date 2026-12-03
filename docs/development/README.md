@@ -15,6 +15,23 @@
 
 On Windows, use `gradlew.bat` from PowerShell or `./gradlew` from Git Bash.
 
+## Local data
+
+When Sonorune runs, it stores its data in a per-user folder (`AppDataPaths`):
+
+| OS | Folder |
+|---|---|
+| Windows | `%LOCALAPPDATA%\Sonorune` |
+| macOS | `~/Library/Application Support/Sonorune` |
+| Linux | `$XDG_DATA_HOME/sonorune`, or `~/.local/share/sonorune` |
+
+The database is `sonorune.db` in that folder. Flyway applies the migrations in `infrastructure/src/main/resources/db/migration` on start. Never edit a migration that has been applied; add a new `V2__...sql` instead. Flyway rejects changed checksums and misnamed files.
+
+## Tests
+
+- **Unit tests** (`core`) need nothing external.
+- **Integration tests** (`infrastructure`) run against real SQLite files in a JUnit `@TempDir`, which is created fresh for each test and deleted afterwards. They never touch your real Sonorune data. `TestDatabase.migratedIn(dir)` gives a repository test a migrated, empty database.
+
 ## Reports
 
 After a build, each module writes reports to `<module>/build/reports/`:
@@ -32,6 +49,10 @@ For the branching workflow and pull request rules, see [CONTRIBUTING.md](../../C
 ## SpotBugs suppressions
 
 Add them to `config/spotbugs/exclude.xml`, each with a comment explaining why. Prefer fixing the code.
+
+## VS Code
+
+After changing a `build.gradle.kts` or `gradle/libs.versions.toml`, or after adding a new `src/test/java` folder, run **Java: Reload Projects** (`Ctrl+Shift+P`). Until then, the editor can show errors such as "import cannot be resolved", or "not on the classpath", that `./gradlew build` doesn't have. If reloading doesn't help, run **Java: Clean Java Language Server Workspace**. When the editor and Gradle disagree, Gradle is right, because it's what CI runs.
 
 ## Tool version notes
 
