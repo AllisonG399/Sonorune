@@ -1,0 +1,139 @@
+{
+  "eventName": "scrobble",
+  "time": 1796318459972,
+  "data": {
+    "song": {
+      "parsed": {
+        "track": "The Fool",
+        "artist": "Qveen Herby & THOT SQUAD",
+        "albumArtist": null,
+        "album": "Isle Of Qveen",
+        "duration": null,
+        "uniqueID": "1Qzn6JH2PfA",
+        "currentTime": null,
+        "isPlaying": true,
+        "trackArt": "https://yt3.googleusercontent.com/inA5jL9KoTY0z3VYnVQ9B363upzXx5JuMTaa6pfQQXknd5Tc8NP90tRMfLM3Pt7fcwpizcuf3JgdWvJYjA=w544-h544-l90-rj",
+        "isPodcast": false,
+        "originUrl": "https://music.youtube.com/",
+        "scrobblingDisallowedReason": null
+      },
+      "processed": {
+        "track": "The Fool",
+        "artist": "Qveen Herby & THOT SQUAD",
+        "albumArtist": null,
+        "album": "Isle Of Qveen",
+        "duration": null
+      },
+      "noRegex": {
+        "track": "The Fool",
+        "artist": "Qveen Herby & THOT SQUAD",
+        "albumArtist": null,
+        "album": "Isle Of Qveen",
+        "duration": null
+      },
+      "flags": {
+        "isScrobbled": false,
+        "isCorrectedByUser": false,
+        "isRegexEditedByUser": {
+          "track": false,
+          "artist": false,
+          "album": false,
+          "albumArtist": false
+        },
+        "isAlbumFetched": false,
+        "isValid": true,
+        "isMarkedAsPlaying": true,
+        "isSkipped": false,
+        "isReplaying": false,
+        "hasBlockedTag": false,
+        "isLovedInService": false,
+        "finishedProcessing": true
+      },
+      "metadata": {
+        "userloved": false,
+        "startTimestamp": 1796318429,
+        "label": "YouTube Music",
+        "artistUrl": "https://www.last.fm/music/Qveen+Herby+&+THOT+SQUAD",
+        "trackUrl": "https://www.last.fm/music/Qveen+Herby+&+THOT+SQUAD/_/The+Fool",
+        "userPlayCount": 0
+      },
+      "connector": {
+        "label": "YouTube Music",
+        "matches": [
+          "*://music.youtube.com/*"
+        ],
+        "js": "youtube-music.js",
+        "id": "youtube-music"
+      },
+      "controllerTabId": 0
+    },
+    "songs": [
+      {
+        "parsed": {
+          "track": "The Fool",
+          "artist": "Qveen Herby & THOT SQUAD",
+          "albumArtist": null,
+          "album": "Isle Of Qveen",
+          "duration": null,
+          "uniqueID": "1Qzn6JH2PfA",
+          "currentTime": null,
+          "isPlaying": true,
+          "trackArt": "https://yt3.googleusercontent.com/inA5jL9KoTY0z3VYnVQ9B363upzXx5JuMTaa6pfQQXknd5Tc8NP90tRMfLM3Pt7fcwpizcuf3JgdWvJYjA=w544-h544-l90-rj",
+          "isPodcast": false,
+          "originUrl": "https://music.youtube.com/",
+          "scrobblingDisallowedReason": null
+        },
+        "processed": {
+          "track": "The Fool",
+          "artist": "Qveen Herby & THOT SQUAD",
+          "albumArtist": null,
+          "album": "Isle Of Qveen",
+          "duration": null
+        },
+        "noRegex": {
+          "track": "The Fool",
+          "artist": "Qveen Herby & THOT SQUAD",
+          "albumArtist": null,
+          "album": "Isle Of Qveen",
+          "duration": null
+        },
+        "flags": {
+          "isScrobbled": false,
+          "isCorrectedByUser": false,
+          "isRegexEditedByUser": {
+            "track": false,
+            "artist": false,
+            "album": false,
+            "albumArtist": false
+          },
+          "isAlbumFetched": false,
+          "isValid": true,
+          "isMarkedAsPlaying": true,
+          "isSkipped": false,
+          "isReplaying": false,
+          "hasBlockedTag": false,
+          "isLovedInService": false,
+          "finishedProcessing": true
+        },
+        "metadata": {
+          "userloved": false,
+          "startTimestamp": 1796318429,
+          "label": "YouTube Music",
+          "artistUrl": "https://www.last.fm/music/Qveen+Herby+&+THOT+SQUAD",
+          "trackUrl": "https://www.last.fm/music/Qveen+Herby+&+THOT+SQUAD/_/The+Fool",
+          "userPlayCount": 0
+        },
+        "connector": {
+          "label": "YouTube Music",
+          "matches": [
+            "*://music.youtube.com/*"
+          ],
+          "js": "youtube-music.js",
+          "id": "youtube-music"
+        },
+        "controllerTabId": 0
+      }
+    ],
+    "currentlyPlaying": true
+  }
+}
