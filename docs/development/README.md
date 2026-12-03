@@ -25,7 +25,9 @@ After a build, each module writes reports to `<module>/build/reports/`:
 
 ## Continuous integration
 
-`.github/workflows/ci.yml` runs on every push and on pull requests to `main`. It sets up JDK 21, runs `spotlessCheck`, then `build`, and uploads reports as an artifact. Dependabot opens weekly grouped updates for Gradle dependencies and GitHub Actions.
+`.github/workflows/ci.yml` runs on every push and on pull requests to `develop` and `main`. It sets up JDK 21, runs `spotlessCheck`, then `build`, and uploads reports as an artifact. Dependabot opens weekly grouped updates for Gradle dependencies and GitHub Actions against `develop`.
+
+For the branching workflow and pull request rules, see [CONTRIBUTING.md](../../CONTRIBUTING.md).
 
 ## SpotBugs suppressions
 
