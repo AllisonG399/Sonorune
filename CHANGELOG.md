@@ -16,3 +16,6 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Community files: contributing guide, security policy, code of conduct, changelog, and issue and pull request templates.
 - ADR 0005 and a Web Scrobbler integration guide, based on a localhost proof of concept: delivery to `127.0.0.1` works, and the webhook is authenticated with a secret URL token plus an Origin check.
 - Sanitised real Web Scrobbler payloads as test fixtures.
+- Domain foundations in `core`: `NameKey` for case-, whitespace-, and Unicode-insensitive name matching; typed IDs for artists, albums, tracks, and listening events; the `Artist`, `Album`, `Track`, and `ListeningEvent` entities; `PlayReport` (an incoming play) and `RecentPlay` (one row of the recently played list); and `InvalidMetadataException` for rejected song metadata.
+- Repository ports in `core` for artists, albums, tracks, and listening events, with `RepositoryException` for storage failures.
+- ADR 0006: domain model, identity rules, and database schema.
