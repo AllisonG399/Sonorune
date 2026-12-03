@@ -1,0 +1,205 @@
+package com.sonorune.infrastructure.filesystem;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
+
+import com.sonorune.infrastructure.webscrobbler.receiver.WebhookToken;
+import java.io.IOException;
+import java.io.Reader;
+import java.io.UncheckedIOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.attribute.PosixFileAttributeView;
+import java.nio.file.attribute.PosixFilePermissions;
+import java.util.Properties;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
+
+class SettingsStoreTest {
+
+    private static final String VALID_TOKEN = "9f2c6a1be0d34c5e8f7a6b5c4d3e2f1a";
+
+    @TempDir Path tempDir;
+
+    private Path file;
+    private SettingsStore store;
+
+    @BeforeEach
+    void setUp() {
+        file = tempDir.resolve("data").resolve(SettingsStore.FILE_NAME);
+        store = new SettingsStore(file);
+    }
+
+    // --- first start ---
+
+    @Test
+    void createsTheFileWithANewTokenAndTheDefaultPort() throws IOException {
+        WebhookSettings settings = store.loadWebhookSettings();
+
+        assertThat(file).exists();
+        assertThat(settings.port()).isEqualTo(WebhookSettings.DEFAULT_PORT);
+        assertThat(stored().getProperty(SettingsStore.TOKEN_KEY))
+                .isEqualTo(settings.token().value());
+    }
+
+    @Test
+    void keepsTheSameTokenOnLaterStarts() {
+        String first = store.loadWebhookSettings().token().value();
+
+        // A new store instance stands for a restart of the app.
+        String afterRestart = new SettingsStore(file).loadWebhookSettings().token().value();
+
+        assertThat(afterRestart).isEqualTo(first);
+    }
+
+    @Test
+    void readsValuesWrittenByHand() throws IOException {
+        write(
+                SettingsStore.TOKEN_KEY
+                        + "="
+                        + VALID_TOKEN
+                        + "\n"
+                        + SettingsStore.PORT_KEY
+                        + "=50000\n");
+
+        WebhookSettings settings = store.loadWebhookSettings();
+
+        assertThat(settings.token().value()).isEqualTo(VALID_TOKEN);
+        assertThat(settings.port()).isEqualTo(50000);
+    }
+
+    @Test
+    void ignoresSurroundingWhitespaceInValues() throws IOException {
+        write(
+                SettingsStore.TOKEN_KEY
+                        + "="
+                        + VALID_TOKEN
+                        + "  \n"
+                        + SettingsStore.PORT_KEY
+                        + "= 50000 \n");
+
+        WebhookSettings settings = store.loadWebhookSettings();
+
+        assertThat(settings.token().value()).isEqualTo(VALID_TOKEN);
+        assertThat(settings.port()).isEqualTo(50000);
+    }
+
+    // --- repairing invalid values ---
+
+    @Test
+    void replacesAnInvalidTokenAndSavesTheNewOne() throws IOException {
+        write(SettingsStore.TOKEN_KEY + "=not-a-token\n" + SettingsStore.PORT_KEY + "=50000\n");
+
+        WebhookSettings settings = store.loadWebhookSettings();
+
+        assertThat(settings.token().value()).matches("[0-9a-f]{32}");
+        assertThat(stored().getProperty(SettingsStore.TOKEN_KEY))
+                .isEqualTo(settings.token().value());
+        assertThat(settings.port()).isEqualTo(50000); // valid values are kept
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"abc", "", "0", "80", "1023", "65536", "-1"})
+    void fallsBackToTheDefaultPortAndSavesIt(String invalidPort) throws IOException {
+        write(
+                SettingsStore.TOKEN_KEY
+                        + "="
+                        + VALID_TOKEN
+                        + "\n"
+                        + SettingsStore.PORT_KEY
+                        + "="
+                        + invalidPort
+                        + "\n");
+
+        WebhookSettings settings = store.loadWebhookSettings();
+
+        assertThat(settings.port()).isEqualTo(WebhookSettings.DEFAULT_PORT);
+        assertThat(stored().getProperty(SettingsStore.PORT_KEY)).isEqualTo("47321");
+        assertThat(settings.token().value()).isEqualTo(VALID_TOKEN);
+    }
+
+    @Test
+    void keepsKeysItDoesNotKnow() throws IOException {
+        write("card.watermark=AG\n");
+
+        store.loadWebhookSettings();
+
+        assertThat(stored().getProperty("card.watermark")).isEqualTo("AG");
+    }
+
+    // --- regenerating ---
+
+    @Test
+    void regenerateReplacesTheTokenAndKeepsThePort() throws IOException {
+        write(
+                SettingsStore.TOKEN_KEY
+                        + "="
+                        + VALID_TOKEN
+                        + "\n"
+                        + SettingsStore.PORT_KEY
+                        + "=50000\n");
+
+        WebhookSettings regenerated = store.regenerateWebhookToken();
+
+        assertThat(regenerated.token().value()).isNotEqualTo(VALID_TOKEN);
+        assertThat(regenerated.port()).isEqualTo(50000);
+        assertThat(new SettingsStore(file).loadWebhookSettings().token().value())
+                .isEqualTo(regenerated.token().value());
+    }
+
+    // --- safe writing ---
+
+    @Test
+    void leavesNoTemporaryFileBehind() {
+        store.loadWebhookSettings();
+
+        assertThat(file.resolveSibling(SettingsStore.FILE_NAME + ".tmp")).doesNotExist();
+    }
+
+    @Test
+    void makesTheFileReadableOnlyByItsOwnerWhereSupported() throws IOException {
+        store.loadWebhookSettings();
+        assumeTrue(
+                Files.getFileAttributeView(file, PosixFileAttributeView.class) != null,
+                "POSIX permissions aren't supported here (Windows)");
+
+        assertThat(PosixFilePermissions.toString(Files.getPosixFilePermissions(file)))
+                .isEqualTo("rw-------");
+    }
+
+    @Test
+    void reportsAFileThatCannotBeRead() throws IOException {
+        Files.createDirectories(file); // a directory where the file should be
+
+        assertThatThrownBy(store::loadWebhookSettings)
+                .isInstanceOf(UncheckedIOException.class)
+                .hasMessageContaining("settings file");
+    }
+
+    @Test
+    void settingsToStringNeverRevealsTheToken() {
+        WebhookSettings settings = new WebhookSettings(WebhookToken.of(VALID_TOKEN), 47321);
+
+        assertThat(settings.toString()).doesNotContain(VALID_TOKEN).contains("47321");
+    }
+
+    // --- helpers ---
+
+    private void write(String content) throws IOException {
+        Files.createDirectories(file.getParent());
+        Files.writeString(file, content, StandardCharsets.UTF_8);
+    }
+
+    private Properties stored() throws IOException {
+        Properties properties = new Properties();
+        try (Reader reader = Files.newBufferedReader(file, StandardCharsets.UTF_8)) {
+            properties.load(reader);
+        }
+        return properties;
+    }
+}
