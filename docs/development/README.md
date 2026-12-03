@@ -25,7 +25,7 @@ When Sonorune runs, it stores its data in a per-user folder (`AppDataPaths`):
 | macOS | `~/Library/Application Support/Sonorune` |
 | Linux | `$XDG_DATA_HOME/sonorune`, or `~/.local/share/sonorune` |
 
-The database is `sonorune.db` in that folder. Flyway applies the migrations in `infrastructure/src/main/resources/db/migration` on start. Never edit a migration that has been applied; add a new `V2__...sql` instead. Flyway rejects changed checksums and misnamed files.
+The database is `sonorune.db` in that folder, and settings (such as the webhook token) are in `sonorune.properties` ([ADR 0008](../decisions/0008-webhook-receiver-behaviour.md)). Every database connection enables foreign keys and sets `busy_timeout = 5000`, so a second writer waits up to 5 seconds instead of failing with "database is locked". Flyway applies the migrations in `infrastructure/src/main/resources/db/migration` on start. Never edit a migration that has been applied; add a new `V2__...sql` instead. Flyway rejects changed checksums and misnamed files.
 
 ## Tests
 

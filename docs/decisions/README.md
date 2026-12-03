@@ -11,3 +11,4 @@ Each significant decision is recorded as `NNNN-short-title.md` with these sectio
 | [0005](0005-webscrobbler-webhook-delivery-and-auth.md) | Web Scrobbler webhook delivery and authentication | Accepted |
 | [0006](0006-domain-model-and-schema.md) | Domain model, identity rules, and database schema | Accepted |
 | [0007](0007-github-music-card.md) | GitHub music card | Proposed |
+| [0008](0008-webhook-receiver-behaviour.md) | Webhook receiver behaviour, settings, and showing the webhook URL | Accepted |

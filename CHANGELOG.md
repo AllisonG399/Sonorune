@@ -20,5 +20,6 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Repository ports in `core` for artists, albums, tracks, and listening events, with `RepositoryException` for storage failures.
 - ADR 0006: domain model, identity rules, and database schema.
 - ADR 0007 (proposed): GitHub music card in the first release, rendered and published by Sonorune.
+- ADR 0008: the webhook receiver saves a scrobble before replying, so a play is never lost silently; settings live in `sonorune.properties`; the webhook URL is shown in the main window.
 - SQLite persistence in `infrastructure`: the sqlite-jdbc driver and Flyway, the `V1` schema migration (ADR 0006), a connection factory that enforces foreign keys on every connection, and the per-OS data folder (`AppDataPaths`).
 - JDBC repositories for artists, albums, tracks, and listening events, with integration tests on temporary databases. Duplicate plays are ignored atomically, and the five most recent plays are read in one query that uses the `listening_event_recent` index.
