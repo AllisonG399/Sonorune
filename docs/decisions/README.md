@@ -9,3 +9,4 @@ Each significant decision is recorded as `NNNN-short-title.md` with these sectio
 | [0003](0003-sqlite-jdbc-flyway.md) | SQLite with plain JDBC and Flyway | Accepted |
 | [0004](0004-mit-license.md) | MIT license | Accepted |
 | [0005](0005-webscrobbler-webhook-delivery-and-auth.md) | Web Scrobbler webhook delivery and authentication | Accepted |
+| [0006](0006-domain-model-and-schema.md) | Domain model, identity rules, and database schema | Proposed |
