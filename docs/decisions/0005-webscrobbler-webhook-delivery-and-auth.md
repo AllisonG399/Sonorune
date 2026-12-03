@@ -1,6 +1,6 @@
 # 0005 – Web Scrobbler webhook delivery and authentication
 
-- **Status:** Accepted
+- **Status:** Accepted; the "Responses and processing" part is superseded by [ADR 0008](0008-webhook-receiver-behaviour.md)
 - **Date:** 2026-12-03
 
 ## Context
