@@ -1,8 +1,11 @@
 package com.sonorune.core.domain.exception;
 
 /**
- * Thrown when song metadata is missing or invalid, for example a blank track title, a blank artist,
- * or a negative duration.
+ * Thrown when a <em>required</em> piece of song metadata is missing or invalid, for example a blank
+ * track title or a blank artist name. Such a play can't be recorded.
+ *
+ * <p>Invalid <em>optional</em> values (a negative duration, a non-HTTPS artwork URL) are not
+ * reported with this exception: callers treat them as absent, so the play is still recorded.
  *
  * <p>This exception is unchecked. It is thrown while building domain objects from incoming data,
  * and is caught in one place: the event processor, which logs the rejected play and carries on, so

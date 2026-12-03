@@ -42,6 +42,8 @@ The model has to decide when two incoming names mean the same thing, which text 
 - Optional values (album, duration, artwork URL, source) are `Optional` in the model and nullable columns in the database. Absent values are stored as absent and never invented.
 - A missing or blank **required** value from outside (track title, artist name, album title) throws `InvalidMetadataException`.
   - It is **unchecked** (`extends RuntimeException`), because only the M5 event processor handles it: the processor logs the rejected play and continues. The layers in between shouldn't have to declare it.
+- An invalid **optional** value (a zero or negative duration, an artwork URL that isn't absolute `https`) never rejects a play. The Web Scrobbler adapter turns it into an absent value before building the model. The model itself rejects such values with `IllegalArgumentException`, as a guard against programming errors.
+- A track's album can only be set once (`Track.withAlbumIfAbsent`), which returns a new `Track` instead of changing the existing one.
 - A null **ID** is a programming error, not bad data, and throws `NullPointerException`. An ID that isn't positive throws `IllegalArgumentException`.
 
 **Schema**
