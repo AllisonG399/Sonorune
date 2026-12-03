@@ -7,4 +7,10 @@ plugins {
 dependencies {
     implementation(project(":core"))
     implementation(libs.slf4j.api)
+
+    // Database (ADR 0003). Our code calls Flyway's API directly, so it is `implementation`.
+    implementation(libs.flyway.core)
+    // The SQLite JDBC driver is only used through java.sql interfaces and found at runtime from
+    // the "jdbc:sqlite:" URL, so no code compiles against it: `runtimeOnly` (tests included).
+    runtimeOnly(libs.sqlite.jdbc)
 }
