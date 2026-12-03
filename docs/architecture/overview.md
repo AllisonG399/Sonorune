@@ -2,7 +2,7 @@
 
 Sonorune is a local-first desktop app that records music listening history. Web Scrobbler reports plays to a local HTTP receiver. Sonorune stores completed plays in SQLite and shows the five most recent in a JavaFX UI.
 
-> **Status:** the domain model and repository ports (`core`) are built (M2), and the SQLite persistence layer (`infrastructure.database`, `infrastructure.filesystem`) is in progress (M3). The receiver, event processing, artwork, and UI described below are the target design, built in M4–M7.
+> **Status:** the domain model and repository ports (`core`) are built (M2), and so is the SQLite persistence layer (`infrastructure.database`, `infrastructure.filesystem`, M3). The receiver, event processing, artwork, and UI described below are the target design, built in M4–M7.
 
 ## Layers
 
