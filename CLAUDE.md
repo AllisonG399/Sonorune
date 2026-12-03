@@ -13,7 +13,7 @@ Guidance for Claude Code when working in this repository.
 ## Current Status
 
 - Phase 1 (Project Foundation, M1) is complete: Gradle multi-module build, package layout, the JavaFX entry point and window, Spotless, SpotBugs, JaCoCo, CI, Dependabot, the [architecture overview](docs/architecture/overview.md), ADRs 0001–0004, and the community files.
-- The Web Scrobbler localhost spike is done: delivery to `127.0.0.1` works and the auth mechanism is decided ([ADR 0005](docs/decisions/0005-webscrobbler-webhook-delivery-and-auth.md), [integration guide](docs/integrations/web-scrobbler.md)). Phase 2 domain models are in progress on `feat/domain-models`: `NameKey`, typed IDs, `InvalidMetadataException`, `Artist`, `Album`, `Track`, `ListeningEvent`, `PlayReport` and `RecentPlay` are done, then the repository ports and completing ADR 0006.
+- The Web Scrobbler localhost spike is done: delivery to `127.0.0.1` works and the auth mechanism is decided ([ADR 0005](docs/decisions/0005-webscrobbler-webhook-delivery-and-auth.md), [integration guide](docs/integrations/web-scrobbler.md)). Phase 2 domain models are in progress on `feat/domain-models`: `NameKey`, typed IDs, `InvalidMetadataException`, `Artist`, `Album`, `Track`, `ListeningEvent`, `PlayReport`, `RecentPlay` and the repository ports are done; what's left is completing ADR 0006 with the table definitions.
 - Work through phases and milestones in order. Finish and validate each milestone before starting unrelated features.
 
 ## Tech Stack

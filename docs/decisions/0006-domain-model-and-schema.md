@@ -51,6 +51,11 @@ The model has to decide when two incoming names mean the same thing, which text 
 - `PlayReport` is one reported play before anything is saved. It has no IDs, and it holds names rather than entities. The album belongs to the album artist when one is reported, otherwise to the track's artist (`PlayReport.albumOwnerName()`).
 - `RecentPlay` is one row of the recently played list. The repository builds it in a single query joining event, track, artist, and album, so the UI never assembles entities or sees IDs.
 
+**Repository ports**
+
+- `core.ports` defines `ArtistRepository`, `AlbumRepository` and `TrackRepository` (each with `findOrCreate`, matching by `NameKey`; tracks also have `update` for the optional values) and `ListeningEventRepository` (`saveIfAbsent`, which deduplicates atomically and returns whether the play was new, and `findMostRecent`, which returns `RecentPlay` rows ordered by `playedAt`).
+- Repositories wrap storage failures in the unchecked `RepositoryException`, so nothing outside `infrastructure` depends on JDBC. All repository methods block and must never run on the JavaFX Application Thread.
+
 **Schema**
 
 _To be completed at the end of M2:_ tables, columns, unique constraints, foreign keys, and indexes for `artist`, `album`, `track`, and `listening_event`, derived from the rules above. Flyway implements them in M3 (`feat/sqlite-persistence`).
