@@ -6,7 +6,7 @@ Everything on this page was verified against Web Scrobbler **3.24.0** in **Chrom
 
 ## Setup (for users)
 
-> The receiver is built in Milestone 4. Until then these steps describe the planned flow.
+> The receiver is built (M4). Until the app shows the URL (end of M4), these steps describe the planned flow.
 
 1. Start Sonorune and copy the webhook URL from its settings. It looks like `http://127.0.0.1:47321/webhook/webscrobbler/<your-token>`.
 2. In Web Scrobbler's settings, add a **Webhook**. Paste the URL, and enter `Sonorune` as the application name.
