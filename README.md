@@ -12,7 +12,7 @@ A local-first, open-source music listening tracker for desktop, built with Java 
 
 ## Status
 
-Sonorune is in early development, and there's no release yet. The project foundation, the Web Scrobbler proof of concept, and the domain model are done, and the SQLite database layer is in progress. Next come the Web Scrobbler receiver, artwork, and the Recently Played window. The first release will also include an optional music card for your GitHub profile ([ADR 0007](docs/decisions/0007-github-music-card.md)).
+Sonorune is in early development, and there's no release yet. The project foundation, the Web Scrobbler proof of concept, the domain model, and the SQLite database layer are done. Next come the Web Scrobbler receiver, artwork, and the Recently Played window. The first release will also include an optional music card for your GitHub profile ([ADR 0007](docs/decisions/0007-github-music-card.md)).
 
 ## Building from source
 
