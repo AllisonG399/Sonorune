@@ -1,0 +1,67 @@
+package com.sonorune.infrastructure.database.configuration;
+
+import com.sonorune.core.ports.RepositoryException;
+import java.sql.SQLException;
+import java.util.Objects;
+import org.flywaydb.core.Flyway;
+import org.flywaydb.core.api.FlywayException;
+import org.flywaydb.core.api.output.MigrateResult;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+/**
+ * Brings the database schema up to date by running the Flyway migrations in {@code
+ * src/main/resources/db/migration} (ADR 0003, ADR 0006).
+ *
+ * <p>Flyway records every applied migration in its own {@code flyway_schema_history} table, so
+ * running this on every start is safe: migrations that were already applied are skipped, and only
+ * new ones run. An applied migration file must never be edited; Flyway detects the changed checksum
+ * and refuses to start.
+ */
+public final class DatabaseMigrator {
+
+    private static final Logger LOG = LoggerFactory.getLogger(DatabaseMigrator.class);
+    private static final String MIGRATIONS = "classpath:db/migration";
+
+    private final SqliteConnectionFactory connectionFactory;
+
+    /**
+     * Creates a migrator for the database that {@code connectionFactory} opens.
+     *
+     * @param connectionFactory the factory for the database to migrate
+     * @throws NullPointerException if {@code connectionFactory} is null
+     */
+    public DatabaseMigrator(SqliteConnectionFactory connectionFactory) {
+        this.connectionFactory =
+                Objects.requireNonNull(connectionFactory, "connection factory must not be null");
+    }
+
+    /**
+     * Applies all pending migrations.
+     *
+     * @return the number of migrations applied by this call; 0 if the schema was already current
+     * @throws RepositoryException if a migration fails or the database can't be opened
+     */
+    public int migrate() {
+        try {
+            connectionFactory.createDirectoryIfMissing();
+            MigrateResult result =
+                    Flyway.configure()
+                            .dataSource(connectionFactory.jdbcUrl(), null, null)
+                            .locations(MIGRATIONS)
+                            // Fail loudly on mistakes instead of silently skipping files,
+                            // for example "V2_add_column.sql" with only one underscore.
+                            .validateMigrationNaming(true)
+                            .failOnMissingLocations(true)
+                            .load()
+                            .migrate();
+            LOG.info(
+                    "Database schema is at version {} ({} migration(s) applied)",
+                    result.targetSchemaVersion,
+                    result.migrationsExecuted);
+            return result.migrationsExecuted;
+        } catch (FlywayException | SQLException e) {
+            throw new RepositoryException("could not migrate the database", e);
+        }
+    }
+}
