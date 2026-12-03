@@ -35,7 +35,7 @@ The model has to decide when two incoming names mean the same thing, which text 
 - **Track:** identified by **artist + title key**. The album is **not** part of a track's identity, because it changes between events for the same song.
 - **Track album:** a track keeps the **first non-empty album** it is seen with. Later, different album values are ignored, so the album shown for earlier plays never changes after the fact.
 - **Album:** identified by **artist + title key**. The title alone isn't enough, because different artists can have albums with the same title ("Greatest Hits"). The artist is the album artist, or the track's artist when the album artist is unknown (Web Scrobbler sends `albumArtist: null` for YouTube Music).
-- **Listening event:** identified by **track + start time**. The start time is `metadata.startTimestamp` (when the play started), stored as UTC epoch seconds. This is the dedup key from ADR 0005: a genuine repeat play has a new start time, while a duplicate delivery has the same one.
+- **Listening event:** identified by **track + start time**. The start time is `metadata.startTimestamp` (when the play started), stored as UTC epoch seconds. `ListeningEvent` drops any fraction of a second, so the value read back from the database always equals the one that was saved. Its source (Web Scrobbler's `connector.id`, such as `youtube-music`) is optional, and a blank source counts as absent. This is the dedup key from ADR 0005: a genuine repeat play has a new start time, while a duplicate delivery has the same one.
 
 **Missing and invalid data**
 
