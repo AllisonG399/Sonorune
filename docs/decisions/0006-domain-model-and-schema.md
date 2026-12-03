@@ -1,6 +1,6 @@
 # 0006 – Domain model, identity rules, and database schema
 
-- **Status:** Proposed (decisions below are agreed; the table definitions are completed at the end of `feat/domain-models`, M2)
+- **Status:** Accepted
 - **Date:** 2026-12-03
 
 ## Context
@@ -58,7 +58,53 @@ The model has to decide when two incoming names mean the same thing, which text 
 
 **Schema**
 
-_To be completed at the end of M2:_ tables, columns, unique constraints, foreign keys, and indexes for `artist`, `album`, `track`, and `listening_event`, derived from the rules above. Flyway implements them in M3 (`feat/sqlite-persistence`).
+Flyway creates these tables in M3 (`feat/sqlite-persistence`, migration `V1`). Foreign keys are enforced on every connection (`PRAGMA foreign_keys = ON`, [ADR 0003](0003-sqlite-jdbc-flyway.md)).
+
+```sql
+CREATE TABLE artist (
+    id        INTEGER PRIMARY KEY,
+    name      TEXT    NOT NULL,          -- first-seen display text
+    name_key  TEXT    NOT NULL UNIQUE    -- NameKey.value()
+) STRICT;
+
+CREATE TABLE album (
+    id        INTEGER PRIMARY KEY,
+    artist_id INTEGER NOT NULL REFERENCES artist (id),
+    title     TEXT    NOT NULL,
+    title_key TEXT    NOT NULL,
+    UNIQUE (artist_id, title_key)
+) STRICT;
+
+CREATE TABLE track (
+    id               INTEGER PRIMARY KEY,
+    artist_id        INTEGER NOT NULL REFERENCES artist (id),
+    title            TEXT    NOT NULL,
+    title_key        TEXT    NOT NULL,
+    album_id         INTEGER REFERENCES album (id),
+    duration_seconds INTEGER CHECK (duration_seconds > 0),
+    artwork_url      TEXT,
+    UNIQUE (artist_id, title_key)
+) STRICT;
+
+CREATE TABLE listening_event (
+    id          INTEGER PRIMARY KEY,
+    track_id    INTEGER NOT NULL REFERENCES track (id),
+    played_at   INTEGER NOT NULL,        -- UTC epoch seconds, when the play started
+    source      TEXT,
+    received_at INTEGER NOT NULL,        -- UTC epoch seconds, when Sonorune saved it
+    UNIQUE (track_id, played_at)
+) STRICT;
+
+CREATE INDEX listening_event_recent ON listening_event (played_at DESC, id DESC);
+```
+
+- **Primary keys:** `INTEGER PRIMARY KEY` lets SQLite assign row IDs from 1, which the typed IDs wrap. `AUTOINCREMENT` isn't used: it only prevents reuse of deleted IDs, and history rows are never deleted.
+- **Key columns:** each name is stored twice: the first-seen display text, and its `NameKey` in a `_key` column that carries the unique constraint. `COLLATE NOCASE` was rejected because it only folds ASCII letters, so "ADÉLA" vs "adéla", the two Unicode forms of "É", and repeated inner spaces would all create duplicates. The matching rule stays defined once, in `NameKey`.
+- **Unique constraints** enforce the identity rules, even when two deliveries arrive at the same moment. `UNIQUE (track_id, played_at)` is what makes `ListeningEventRepository.saveIfAbsent` atomic (`INSERT ... ON CONFLICT DO NOTHING`).
+- **Nullable columns** are exactly the `Optional` values. `CHECK (duration_seconds > 0)` repeats the model's rule; a `NULL` duration still passes.
+- **Times** are UTC epoch seconds in `INTEGER` columns. `received_at` records when Sonorune saved the play, for diagnosing late or out-of-order deliveries. History is always ordered by `played_at`. The repository sets `received_at` from an injected `java.time.Clock`, so tests control it.
+- **Index:** `listening_event_recent` serves "most recent plays" (ordered by `played_at`, then newest saved first) without sorting the whole table. The unique constraint's own index starts with `track_id`, so it can't serve that query.
+- **`STRICT` tables** make SQLite reject values of the wrong type instead of silently storing them. They need SQLite 3.37 or newer; M3 checks that the bundled sqlite-jdbc version meets this.
 
 ## Consequences
 
@@ -67,4 +113,5 @@ _To be completed at the end of M2:_ tables, columns, unique constraints, foreign
 - Credits with several performers can't be browsed per performer. That's acceptable for the MVP (five recent plays) and can be revisited later with a new ADR.
 - If the first album seen for a track is wrong, it stays wrong until a future feature lets the user correct it.
 - Two different songs with the same title by the same artist (for example a live version with an identical title) are treated as one track. In practice Web Scrobbler and YouTube Music usually label such versions differently ("(Live)").
-- Matching and identity rules live in `core` and are unit-tested there. The JDBC repositories in M3 must enforce the same rules with unique constraints on the key columns.
+- Matching and identity rules live in `core` and are unit-tested there. The database enforces the same rules with unique constraints on the key columns, so the two must stay in step: changing `NameKey` normalization later requires a migration that recomputes every `_key` column.
+- Changing the schema means adding a new Flyway migration, never editing `V1` once it has been applied.
