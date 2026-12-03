@@ -1,0 +1,73 @@
+{
+  "eventName": "paused",
+  "time": 1796317789339,
+  "data": {
+    "song": {
+      "parsed": {
+        "track": "Bad At Love",
+        "artist": "Halsey",
+        "albumArtist": null,
+        "album": "hopeless fountain kingdom",
+        "duration": null,
+        "uniqueID": "zduINsfEj_8",
+        "currentTime": null,
+        "isPlaying": false,
+        "trackArt": "https://yt3.googleusercontent.com/VwN537MvmRJrMYDlUWH8l4gH7Ked8AzgnaupE8MOYNUGb0vF5P46X4htg-YtdHOw_tycTky3582hNE7T=w544-h544-l90-rj",
+        "isPodcast": false,
+        "originUrl": "https://music.youtube.com/",
+        "scrobblingDisallowedReason": null
+      },
+      "processed": {
+        "track": "Bad at Love",
+        "artist": "Halsey",
+        "albumArtist": null,
+        "album": "hopeless fountain kingdom",
+        "duration": 181
+      },
+      "noRegex": {
+        "track": "Bad At Love",
+        "artist": "Halsey",
+        "albumArtist": null,
+        "album": "hopeless fountain kingdom",
+        "duration": null
+      },
+      "flags": {
+        "isScrobbled": false,
+        "isCorrectedByUser": false,
+        "isRegexEditedByUser": {
+          "track": false,
+          "artist": false,
+          "album": false,
+          "albumArtist": false
+        },
+        "isAlbumFetched": false,
+        "isValid": true,
+        "isMarkedAsPlaying": true,
+        "isSkipped": false,
+        "isReplaying": false,
+        "hasBlockedTag": false,
+        "isLovedInService": false,
+        "finishedProcessing": true
+      },
+      "metadata": {
+        "userloved": false,
+        "startTimestamp": 1796317759,
+        "label": "YouTube Music",
+        "trackArtUrl": "https://lastfm-img.freetls.fastly.net/i/u/300x300/a0d84c010415c5ea584b109646a17a95.png",
+        "artistUrl": "https://www.last.fm/music/Halsey",
+        "trackUrl": "https://www.last.fm/music/Halsey/_/Bad+at+Love",
+        "albumUrl": "https://www.last.fm/music/Halsey/hopeless+fountain+kingdom+(Deluxe)",
+        "userPlayCount": 0
+      },
+      "connector": {
+        "label": "YouTube Music",
+        "matches": [
+          "*://music.youtube.com/*"
+        ],
+        "js": "youtube-music.js",
+        "id": "youtube-music"
+      },
+      "controllerTabId": 0
+    }
+  }
+}

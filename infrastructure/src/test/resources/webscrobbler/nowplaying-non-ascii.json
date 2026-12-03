@@ -1,0 +1,73 @@
+{
+  "eventName": "nowplaying",
+  "time": 1796319638813,
+  "data": {
+    "song": {
+      "parsed": {
+        "track": "Nicole Kidman",
+        "artist": "ADÉLA",
+        "albumArtist": null,
+        "album": "PRIMA",
+        "duration": null,
+        "uniqueID": "iouSr6XJqvU",
+        "currentTime": null,
+        "isPlaying": true,
+        "trackArt": "https://yt3.googleusercontent.com/mHa1sg5pmlgudnTZ_XOcJ-0VAKuFDodEstxurIF2C6RttpfyyeaqC75FmPQjlc2BQQ5JfvGaFuU69dhs=w544-h544-l90-rj",
+        "isPodcast": false,
+        "originUrl": "https://music.youtube.com/",
+        "scrobblingDisallowedReason": null
+      },
+      "processed": {
+        "track": "Nicole Kidman",
+        "artist": "ADÉLA",
+        "albumArtist": null,
+        "album": "PRIMA",
+        "duration": 183
+      },
+      "noRegex": {
+        "track": "Nicole Kidman",
+        "artist": "ADÉLA",
+        "albumArtist": null,
+        "album": "PRIMA",
+        "duration": null
+      },
+      "flags": {
+        "isScrobbled": false,
+        "isCorrectedByUser": false,
+        "isRegexEditedByUser": {
+          "track": false,
+          "artist": false,
+          "album": false,
+          "albumArtist": false
+        },
+        "isAlbumFetched": false,
+        "isValid": true,
+        "isMarkedAsPlaying": true,
+        "isSkipped": false,
+        "isReplaying": true,
+        "hasBlockedTag": false,
+        "isLovedInService": false,
+        "finishedProcessing": true
+      },
+      "metadata": {
+        "userloved": false,
+        "startTimestamp": 1796319638,
+        "label": "YouTube Music",
+        "trackArtUrl": "https://lastfm-img.freetls.fastly.net/i/u/300x300/04accfaa902d7989f5eec6535f3963b2.png",
+        "artistUrl": "https://www.last.fm/music/AD%C3%89LA",
+        "trackUrl": "https://www.last.fm/music/AD%C3%89LA/_/Nicole+Kidman",
+        "albumUrl": "https://www.last.fm/music/AD%C3%89LA/PRIMA+(Bonus+Track)",
+        "userPlayCount": 0
+      },
+      "connector": {
+        "label": "YouTube Music",
+        "matches": [
+          "*://music.youtube.com/*"
+        ],
+        "js": "youtube-music.js",
+        "id": "youtube-music"
+      },
+      "controllerTabId": 0
+    }
+  }
+}
