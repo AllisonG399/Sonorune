@@ -6,3 +6,26 @@
     -fx-text-fill: #f2f2f2;
     -fx-font-size: 24px;
 }
+
+/* Temporary webhook URL section (ADR 0008); replaced by the M7 design. */
+.webhook-section {
+    -fx-padding: 16;
+    -fx-background-color: #1e1e1e;
+}
+
+.section-title {
+    -fx-text-fill: #f2f2f2;
+    -fx-font-weight: bold;
+}
+
+.webhook-url {
+    -fx-font-family: monospace;
+}
+
+.webhook-status {
+    -fx-text-fill: #b3b3b3;
+}
+
+.webhook-status:error {
+    -fx-text-fill: #ff6b6b;
+}

@@ -55,10 +55,15 @@ public final class DatabaseMigrator {
                             .failOnMissingLocations(true)
                             .load()
                             .migrate();
-            LOG.info(
-                    "Database schema is at version {} ({} migration(s) applied)",
-                    result.targetSchemaVersion,
-                    result.migrationsExecuted);
+            // Flyway only reports a target version when it applied something.
+            if (result.migrationsExecuted == 0) {
+                LOG.info("Database schema is up to date");
+            } else {
+                LOG.info(
+                        "Database schema migrated to version {} ({} migration(s) applied)",
+                        result.targetSchemaVersion,
+                        result.migrationsExecuted);
+            }
             return result.migrationsExecuted;
         } catch (FlywayException | SQLException e) {
             throw new RepositoryException("could not migrate the database", e);

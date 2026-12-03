@@ -2,7 +2,7 @@
 
 Sonorune is a local-first desktop app that records music listening history. Web Scrobbler reports plays to a local HTTP receiver. Sonorune stores completed plays in SQLite and shows the five most recent in a JavaFX UI.
 
-> **Status:** the domain model and repository ports (`core`) are built (M2), and so is the SQLite persistence layer (`infrastructure.database`, `infrastructure.filesystem`, M3). The receiver, event processing, artwork, and UI described below are the target design, built in M4–M7.
+> **Status:** the domain model and repository ports (`core`) are built (M2), and so is the SQLite persistence layer (`infrastructure.database`, `infrastructure.filesystem`, M3). The webhook receiver runs and the app shows its URL (M4). Event processing, artwork, and the Recently Played UI described below are the target design, built in M5–M7.
 
 ## Layers
 
@@ -87,9 +87,9 @@ sequenceDiagram
 | `com.sonorune.infrastructure.artwork.cache` | Filesystem artwork cache |
 | `com.sonorune.infrastructure.filesystem` | Per-OS app data locations |
 | `com.sonorune.app` | `Launcher`, `SonoruneApplication` |
-| `com.sonorune.app.config` | Composition root |
+| `com.sonorune.app.config` | Composition root (`AppServices`) |
 | `com.sonorune.app.navigation` | Screen switching |
 | `com.sonorune.app.ui.common` | Shared UI and FX-thread helpers |
-| `com.sonorune.app.ui.<feature>` | Controller + ViewModel per feature |
+| `com.sonorune.app.ui.<feature>` | Controller + ViewModel per feature, for example `ui.webhook` (the webhook URL section) |
 
 Each package's `package-info.java` holds the authoritative description.

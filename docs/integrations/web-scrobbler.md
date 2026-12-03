@@ -6,9 +6,9 @@ Everything on this page was verified against Web Scrobbler **3.24.0** in **Chrom
 
 ## Setup (for users)
 
-> The receiver is built in Milestone 4. Until then these steps describe the planned flow.
+> Until M5, Sonorune receives and logs webhooks but doesn't save plays yet.
 
-1. Start Sonorune and copy the webhook URL from its settings. It looks like `http://127.0.0.1:47321/webhook/webscrobbler/<your-token>`.
+1. Start Sonorune and click **Copy** next to the webhook URL at the bottom of the window. It looks like `http://127.0.0.1:47321/webhook/webscrobbler/<your-token>`.
 2. In Web Scrobbler's settings, add a **Webhook**. Paste the URL, and enter `Sonorune` as the application name.
 3. Play something on YouTube Music. It appears in Sonorune once Web Scrobbler scrobbles it, which happens at the halfway point of the song, or after 30 seconds if the duration is unknown.
 
