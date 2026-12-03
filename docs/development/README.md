@@ -25,12 +25,17 @@ When Sonorune runs, it stores its data in a per-user folder (`AppDataPaths`):
 | macOS | `~/Library/Application Support/Sonorune` |
 | Linux | `$XDG_DATA_HOME/sonorune`, or `~/.local/share/sonorune` |
 
-The database is `sonorune.db` in that folder. Flyway applies the migrations in `infrastructure/src/main/resources/db/migration` on start. Never edit a migration that has been applied; add a new `V2__...sql` instead. Flyway rejects changed checksums and misnamed files.
+The database is `sonorune.db` in that folder, and settings (such as the webhook token) are in `sonorune.properties` ([ADR 0008](../decisions/0008-webhook-receiver-behaviour.md)). Every database connection enables foreign keys and sets `busy_timeout = 5000`, so a second writer waits up to 5 seconds instead of failing with "database is locked". Flyway applies the migrations in `infrastructure/src/main/resources/db/migration` on start. Never edit a migration that has been applied; add a new `V2__...sql` instead. Flyway rejects changed checksums and misnamed files.
+
+## Running the app
+
+`./gradlew :app:run` opens the window and, in the background, loads the settings, migrates the database, and starts the webhook receiver. Logs go to the console (`app/src/main/resources/logback.xml`). The webhook URL with its token is shown only in the window, never in the log. If port 47321 is taken (for example, Sonorune is already running), the window says so; change `webhook.port` in `sonorune.properties` if needed.
 
 ## Tests
 
 - **Unit tests** (`core`) need nothing external.
-- **Integration tests** (`infrastructure`) run against real SQLite files in a JUnit `@TempDir`, which is created fresh for each test and deleted afterwards. They never touch your real Sonorune data. `TestDatabase.migratedIn(dir)` gives a repository test a migrated, empty database.
+- **View models** (`app`) are tested as plain Java: JavaFX properties work without starting JavaFX or opening a window.
+- **Integration tests** (`infrastructure`, and `AppServices` in `app`) use free ports for HTTP and run against real SQLite files in a JUnit `@TempDir`, which is created fresh for each test and deleted afterwards. They never touch your real Sonorune data. `TestDatabase.migratedIn(dir)` gives a repository test a migrated, empty database.
 
 ## Reports
 

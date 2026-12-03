@@ -8,4 +8,7 @@
     <center>
         <Label text="Sonorune" styleClass="app-title"/>
     </center>
+    <bottom>
+        <fx:include source="webhook-url.fxml"/>
+    </bottom>
 </BorderPane>

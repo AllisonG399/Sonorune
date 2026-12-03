@@ -13,7 +13,7 @@ Guidance for Claude Code when working in this repository.
 ## Current Status
 
 - Phase 1 (Project Foundation, M1) is complete: Gradle multi-module build, package layout, the JavaFX entry point and window, Spotless, SpotBugs, JaCoCo, CI, Dependabot, the [architecture overview](docs/architecture/overview.md), ADRs 0001–0004, and the community files.
-- The Web Scrobbler localhost spike is done: delivery to `127.0.0.1` works and the auth mechanism is decided ([ADR 0005](docs/decisions/0005-webscrobbler-webhook-delivery-and-auth.md), [integration guide](docs/integrations/web-scrobbler.md)). M2 (domain models, repository ports, and the schema in [ADR 0006](docs/decisions/0006-domain-model-and-schema.md)) is merged. M3 (SQLite persistence: the `V1` migration, `AppDataPaths`, `SqliteConnectionFactory`, `DatabaseMigrator`, and JDBC repositories for all four ports, with integration tests) is complete on `feat/sqlite-persistence`. Next: M4, `feat/webscrobbler-receiver`.
+- The Web Scrobbler localhost spike is done: delivery to `127.0.0.1` works and the auth mechanism is decided ([ADR 0005](docs/decisions/0005-webscrobbler-webhook-delivery-and-auth.md), [integration guide](docs/integrations/web-scrobbler.md)). M2 (domain models, repository ports, and the schema in [ADR 0006](docs/decisions/0006-domain-model-and-schema.md)) is merged. M3 (SQLite persistence: the `V1` migration, `AppDataPaths`, `SqliteConnectionFactory`, `DatabaseMigrator`, and JDBC repositories for all four ports) is merged. M4 (the webhook receiver per [ADR 0008](docs/decisions/0008-webhook-receiver-behaviour.md): `WebhookToken`, `SettingsStore`, `WebhookReceiver`, the app wiring in `app.config.AppServices`, and the URL section in `ui.webhook`) is complete on `feat/webscrobbler-receiver`, verified with real Web Scrobbler traffic. Plays are received and logged by the temporary `LoggingWebhookSink`. Next: M5, `feat/event-processing`. Then M5, `feat/event-processing`.
 - Work through phases and milestones in order. Finish and validate each milestone before starting unrelated features.
 
 ## Tech Stack
@@ -74,7 +74,7 @@ sonorune/
 - The application layer depends on abstractions, for example `ListeningEventRepository`, never `SqliteListeningEventRepository`.
 
 ### Event flow
-Web Scrobbler → `POST http://127.0.0.1:<port>/webhook/webscrobbler/<token>` → receiver (validate, respond fast) → parser → adapter (normalize to the internal event) → `ListeningEventProcessor` → find or create Track/Artist/Album → save `ListeningEvent` → artwork resolution (async) → notify observers → ViewModel reloads the 5 most recent → JavaFX UI.
+Web Scrobbler → `POST http://127.0.0.1:<port>/webhook/webscrobbler/<token>` → receiver (validate) → parser → adapter (normalize to the internal event) → `ListeningEventProcessor` → find or create Track/Artist/Album → save `ListeningEvent` → reply 200 (ADR 0008) → artwork resolution (async) → notify observers → ViewModel reloads the 5 most recent → JavaFX UI.
 
 ## Domain Rules
 
@@ -91,7 +91,8 @@ Web Scrobbler → `POST http://127.0.0.1:<port>/webhook/webscrobbler/<token>` �
 - Reference: https://github.com/web-scrobbler/web-scrobbler/wiki/Webhook-API
 - Verified behaviour, payload fields, field mapping and quirks: [docs/integrations/web-scrobbler.md](docs/integrations/web-scrobbler.md). Decisions: [ADR 0005](docs/decisions/0005-webscrobbler-webhook-delivery-and-auth.md). Real sanitised payloads: `infrastructure/src/test/resources/webscrobbler/`. Use these, not the wiki, as the source of truth (for example, the wiki's `connectorLabel` doesn't exist; use `connector.id`).
 - **Auth:** a random 128-bit token in the URL path (constant-time compare, wrong token → 404), plus rejecting any non-extension `Origin`. Never log the token.
-- Reply 200 as soon as the request is validated, then hand off processing. Unsupported events also get 200. **Never download artwork before responding.**
+- **Reply timing (ADR 0008):** a `scrobble` is saved to SQLite *before* replying: 200 if saved or a duplicate, 500 if the save failed, 200 (logged) for unusable metadata. `nowplaying`/`paused`/`resumedplaying` update memory and get 200 immediately; unknown events get 200; malformed JSON gets 400. **Never download artwork or publish the card before responding.**
+- Settings live in `sonorune.properties` in the data folder (`java.util.Properties`, written atomically). The webhook URL is shown in the main window with a Copy button, never in logs.
 - **Web Scrobbler never retries.** A validated `scrobble` must be persisted, never dropped by downstream failures. Plays made while Sonorune isn't running are lost.
 - The first `nowplaying` after a track change mixes two songs' metadata. Only the latest `nowplaying` (by `time`) counts, and it's never persisted.
 - Always decode bodies as UTF-8; there's no charset in `Content-Type`.

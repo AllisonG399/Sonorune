@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.TextField?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.VBox?>
+
+<!-- Temporary webhook URL section (ADR 0008); restyled in M7. -->
+<VBox xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1"
+      fx:controller="com.sonorune.app.ui.webhook.WebhookUrlController"
+      styleClass="webhook-section" spacing="8">
+    <Label text="Web Scrobbler webhook URL" styleClass="section-title"/>
+    <HBox spacing="8">
+        <TextField fx:id="urlField" editable="false" HBox.hgrow="ALWAYS"
+                   styleClass="webhook-url" promptText="Not available yet"/>
+        <Button fx:id="copyButton" text="Copy" onAction="#onCopy"/>
+    </HBox>
+    <Label fx:id="statusLabel" wrapText="true" styleClass="webhook-status"/>
+</VBox>

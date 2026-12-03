@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Logging for the Sonorune app: to the console for now. A log file in the data folder comes with
+  the reliability work (M8). Never log the webhook token or the GitHub token (ADR 0005, ADR 0007).
+-->
+<configuration>
+    <appender name="CONSOLE" class="ch.qos.logback.core.ConsoleAppender">
+        <encoder>
+            <pattern>%d{HH:mm:ss.SSS} %-5level [%thread] %logger{24} - %msg%n</pattern>
+        </encoder>
+    </appender>
+
+    <logger name="com.sonorune" level="INFO"/>
+    <logger name="org.flywaydb" level="INFO"/>
+
+    <root level="WARN">
+        <appender-ref ref="CONSOLE"/>
+    </root>
+</configuration>

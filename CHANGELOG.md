@@ -20,5 +20,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Repository ports in `core` for artists, albums, tracks, and listening events, with `RepositoryException` for storage failures.
 - ADR 0006: domain model, identity rules, and database schema.
 - ADR 0007 (proposed): GitHub music card in the first release, rendered and published by Sonorune.
+- ADR 0008: the webhook receiver saves a scrobble before replying, so a play is never lost silently; settings live in `sonorune.properties`; the webhook URL is shown in the main window.
+- `WebhookToken`: the 128-bit secret in the webhook URL, generated with `SecureRandom`, compared in constant time, and never shown by `toString()`.
+- `SettingsStore`: creates `sonorune.properties` on first start, keeps the same webhook token across restarts, repairs invalid values instead of failing, writes atomically, and restricts the file to its owner on macOS and Linux.
+- `WebhookReceiver`: the loopback-only HTTP server for Web Scrobbler. It checks method (405), token (404), Origin (403), and size (413, 64 KiB, also for chunked bodies), drops requests slower than 10 seconds, and lets a `WebhookSink` decide the reply (200, 400, or 500). Integration tests send real HTTP requests to a server on a free port.
+- The app starts the receiver in the background and shows the webhook URL with a **Copy** button at the bottom of the window, or explains why the receiver couldn't start (for example, the port is in use). Logging goes to the console.
 - SQLite persistence in `infrastructure`: the sqlite-jdbc driver and Flyway, the `V1` schema migration (ADR 0006), a connection factory that enforces foreign keys on every connection, and the per-OS data folder (`AppDataPaths`).
 - JDBC repositories for artists, albums, tracks, and listening events, with integration tests on temporary databases. Duplicate plays are ignored atomically, and the five most recent plays are read in one query that uses the `listening_event_recent` index.
