@@ -1,0 +1,58 @@
+# 0006 – Domain model, identity rules, and database schema
+
+- **Status:** Proposed (decisions below are agreed; the table definitions are completed at the end of `feat/domain-models`, M2)
+- **Date:** 2026-12-03
+
+## Context
+
+Sonorune stores listening history as artists, albums, tracks, and listening events ([ADR 0003](0003-sqlite-jdbc-flyway.md)). The Web Scrobbler spike ([ADR 0005](0005-webscrobbler-webhook-delivery-and-auth.md)) showed what real data looks like, and that it is messier than the wiki suggests:
+
+- The same title arrives with different casing: `parsed.track` "Bad At Love" vs `processed.track` "Bad at Love".
+- Accented names such as "ADÉLA" can be encoded in two Unicode forms that look identical but are different strings.
+- The album for one song changes between events: `null`, then "The Marshall Mathers LP2", then "The Marshall Mathers LP2 (Deluxe)".
+- Several performers arrive as one credit string, such as "NF & mgk" or "Qveen Herby & THOT SQUAD". There is no reliable separator.
+- Duration and Last.fm artwork are often missing.
+- Playing a song twice gives two scrobbles with different `metadata.startTimestamp` values.
+
+The model has to decide when two incoming names mean the same thing, which text to show, and what to do when values conflict or are missing.
+
+## Decision
+
+**Model**
+
+- `Artist`, `Album`, `Track`, and `ListeningEvent` are immutable records in `core.domain.model`. `Track` and `ListeningEvent` are separate: one song played five times is 1 track and 5 listening events.
+- Each has a typed ID (`ArtistId`, `AlbumId`, `TrackId`, `ListeningEventId`) wrapping a positive `long` (the SQLite row ID), so IDs of different kinds can't be mixed up.
+
+**Matching names (`NameKey`)**
+
+- Names are compared using a `NameKey`, never the raw text. A key is the name after: Unicode NFC normalization, stripping surrounding whitespace, collapsing inner runs of whitespace to one space, and lowercasing with `Locale.ROOT`. So "Bad At Love" and "bad at  love " match.
+- Matching is **case-insensitive**, but the stored display text is the **first-seen** text (surrounding whitespace removed). Later variants of the same name don't change what the UI shows.
+- `Locale.ROOT` keeps keys identical on every machine. A default-locale lowercase would differ on, for example, Turkish systems.
+
+**Identity rules**
+
+- **Artist:** identified by its name key. A credit with several performers ("NF & mgk") is **one artist**, stored exactly as received and never split.
+- **Track:** identified by **artist + title key**. The album is **not** part of a track's identity, because it changes between events for the same song.
+- **Track album:** a track keeps the **first non-empty album** it is seen with. Later, different album values are ignored, so the album shown for earlier plays never changes after the fact.
+- **Album:** identified by **artist + title key**. The title alone isn't enough, because different artists can have albums with the same title ("Greatest Hits"). The artist is the album artist, or the track's artist when the album artist is unknown (Web Scrobbler sends `albumArtist: null` for YouTube Music).
+- **Listening event:** identified by **track + start time**. The start time is `metadata.startTimestamp` (when the play started), stored as UTC epoch seconds. This is the dedup key from ADR 0005: a genuine repeat play has a new start time, while a duplicate delivery has the same one.
+
+**Missing and invalid data**
+
+- Optional values (album, duration, artwork URL, source) are `Optional` in the model and nullable columns in the database. Absent values are stored as absent and never invented.
+- A missing or blank **required** value from outside (track title, artist name, album title) throws `InvalidMetadataException`.
+  - It is **unchecked** (`extends RuntimeException`), because only the M5 event processor handles it: the processor logs the rejected play and continues. The layers in between shouldn't have to declare it.
+- A null **ID** is a programming error, not bad data, and throws `NullPointerException`. An ID that isn't positive throws `IllegalArgumentException`.
+
+**Schema**
+
+_To be completed at the end of M2:_ tables, columns, unique constraints, foreign keys, and indexes for `artist`, `album`, `track`, and `listening_event`, derived from the rules above. Flyway implements them in M3 (`feat/sqlite-persistence`).
+
+## Consequences
+
+- One artist and one track row per real-world artist and song, even when casing, whitespace, or Unicode form vary between events.
+- Text shown in the UI is stable: it is the first version seen, not whatever arrived most recently.
+- Credits with several performers can't be browsed per performer. That's acceptable for the MVP (five recent plays) and can be revisited later with a new ADR.
+- If the first album seen for a track is wrong, it stays wrong until a future feature lets the user correct it.
+- Two different songs with the same title by the same artist (for example a live version with an identical title) are treated as one track. In practice Web Scrobbler and YouTube Music usually label such versions differently ("(Live)").
+- Matching and identity rules live in `core` and are unit-tested there. The JDBC repositories in M3 must enforce the same rules with unique constraints on the key columns.
