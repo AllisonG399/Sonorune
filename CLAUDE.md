@@ -13,7 +13,7 @@ Guidance for Claude Code when working in this repository.
 ## Current Status
 
 - Phase 1 (Project Foundation, M1) is complete: Gradle multi-module build, package layout, the JavaFX entry point and window, Spotless, SpotBugs, JaCoCo, CI, Dependabot, the [architecture overview](docs/architecture/overview.md), ADRs 0001–0004, and the community files.
-- The Web Scrobbler localhost spike is done: delivery to `127.0.0.1` works and the auth mechanism is decided ([ADR 0005](docs/decisions/0005-webscrobbler-webhook-delivery-and-auth.md), [integration guide](docs/integrations/web-scrobbler.md)). Phase 2 domain models are in progress on `feat/domain-models`: `NameKey`, typed IDs, `InvalidMetadataException`, `Artist`, `Album`, `Track`, `ListeningEvent`, `PlayReport`, `RecentPlay` and the repository ports are done; what's left is completing ADR 0006 with the table definitions.
+- The Web Scrobbler localhost spike is done: delivery to `127.0.0.1` works and the auth mechanism is decided ([ADR 0005](docs/decisions/0005-webscrobbler-webhook-delivery-and-auth.md), [integration guide](docs/integrations/web-scrobbler.md)). M2 (domain models, repository ports, and the schema in [ADR 0006](docs/decisions/0006-domain-model-and-schema.md)) is complete on `feat/domain-models`. Next: M3, `feat/sqlite-persistence` (sqlite-jdbc, Flyway `V1` from ADR 0006, JDBC repositories, integration tests).
 - Work through phases and milestones in order. Finish and validate each milestone before starting unrelated features.
 
 ## Tech Stack
@@ -156,12 +156,11 @@ Always use the wrapper. On Windows, `gradlew.bat` works from PowerShell and `./g
 ## Open Decisions
 
 Confirm these with the user and record each one as an ADR. Don't assume an answer.
-- Final DB schema: the identity rules are agreed in [ADR 0006](docs/decisions/0006-domain-model-and-schema.md) (Proposed); album identity and the table definitions are still to be completed in M2.
 - Background/system-tray operation in the first release? (More important now: Web Scrobbler doesn't resend plays missed while Sonorune is closed.)
 - GitHub music card in the first release?
 - JPMS / `module-info.java` for jpackage (revisit in Phase 8)
 
-Settled (see `docs/decisions/`): the three-module layout and Kotlin DSL (0001), Java 21 + JavaFX 21 LTS (0002), SQLite + JDBC + Flyway (0003), the MIT license (0004), and Web Scrobbler webhook delivery and auth (0005).
+Settled (see `docs/decisions/`): the three-module layout and Kotlin DSL (0001), Java 21 + JavaFX 21 LTS (0002), SQLite + JDBC + Flyway (0003), the MIT license (0004), Web Scrobbler webhook delivery and auth (0005), and the domain model, identity rules and database schema (0006).
 
 ## Third-Party Rights
 
