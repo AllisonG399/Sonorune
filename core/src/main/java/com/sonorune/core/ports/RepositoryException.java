@@ -13,6 +13,16 @@ public class RepositoryException extends RuntimeException {
     private static final long serialVersionUID = 1L;
 
     /**
+     * Creates an exception for a storage problem detected directly, for example an update that
+     * matched no row.
+     *
+     * @param message what went wrong
+     */
+    public RepositoryException(String message) {
+        super(message);
+    }
+
+    /**
      * Creates an exception that wraps the underlying storage error.
      *
      * @param message what was being done, for example {@code "could not save listening event"}
