@@ -1,5 +1,6 @@
 package com.sonorune.infrastructure.filesystem;
 
+import com.sonorune.infrastructure.webscrobbler.receiver.WebhookSettings;
 import com.sonorune.infrastructure.webscrobbler.receiver.WebhookToken;
 import java.io.IOException;
 import java.io.Reader;

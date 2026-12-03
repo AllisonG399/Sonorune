@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
+import com.sonorune.infrastructure.webscrobbler.receiver.WebhookSettings;
 import com.sonorune.infrastructure.webscrobbler.receiver.WebhookToken;
 import java.io.IOException;
 import java.io.Reader;
