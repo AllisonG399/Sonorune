@@ -1,6 +1,5 @@
-package com.sonorune.infrastructure.filesystem;
+package com.sonorune.infrastructure.webscrobbler.receiver;
 
-import com.sonorune.infrastructure.webscrobbler.receiver.WebhookToken;
 import java.util.Objects;
 
 /**
