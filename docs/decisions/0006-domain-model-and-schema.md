@@ -42,9 +42,14 @@ The model has to decide when two incoming names mean the same thing, which text 
 - Optional values (album, duration, artwork URL, source) are `Optional` in the model and nullable columns in the database. Absent values are stored as absent and never invented.
 - A missing or blank **required** value from outside (track title, artist name, album title) throws `InvalidMetadataException`.
   - It is **unchecked** (`extends RuntimeException`), because only the M5 event processor handles it: the processor logs the rejected play and continues. The layers in between shouldn't have to declare it.
-- An invalid **optional** value (a zero or negative duration, an artwork URL that isn't absolute `https`) never rejects a play. The Web Scrobbler adapter turns it into an absent value before building the model. The model itself rejects such values with `IllegalArgumentException`, as a guard against programming errors.
+- An invalid **optional** value (a zero or negative duration, an artwork URL that isn't absolute `https`) never rejects a play. `PlayReport`, the provider-neutral input built by the Web Scrobbler adapter, turns it into an absent value (and strips text, turning blank text into absent). The entities reject such values with `IllegalArgumentException`, as a guard against programming errors.
 - A track's album can only be set once (`Track.withAlbumIfAbsent`), which returns a new `Track` instead of changing the existing one.
 - A null **ID** is a programming error, not bad data, and throws `NullPointerException`. An ID that isn't positive throws `IllegalArgumentException`.
+
+**Input and read models**
+
+- `PlayReport` is one reported play before anything is saved. It has no IDs, and it holds names rather than entities. The album belongs to the album artist when one is reported, otherwise to the track's artist (`PlayReport.albumOwnerName()`).
+- `RecentPlay` is one row of the recently played list. The repository builds it in a single query joining event, track, artist, and album, so the UI never assembles entities or sees IDs.
 
 **Schema**
 
