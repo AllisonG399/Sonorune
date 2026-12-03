@@ -105,7 +105,7 @@ public record Track(
     }
 
     private static void requireHttps(URI value) {
-        if (!value.isAbsolute() || !"https".equalsIgnoreCase(value.getScheme())) {
+        if (!ArtworkUrls.isAllowed(value)) {
             throw new IllegalArgumentException("artwork url must be an absolute https URL");
         }
     }
