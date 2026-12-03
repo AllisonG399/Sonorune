@@ -13,7 +13,7 @@ Guidance for Claude Code when working in this repository.
 ## Current Status
 
 - Phase 1 (Project Foundation, M1) is complete: Gradle multi-module build, package layout, the JavaFX entry point and window, Spotless, SpotBugs, JaCoCo, CI, Dependabot, the [architecture overview](docs/architecture/overview.md), ADRs 0001–0004, and the community files.
-- The Web Scrobbler localhost spike is done: delivery to `127.0.0.1` works and the auth mechanism is decided ([ADR 0005](docs/decisions/0005-webscrobbler-webhook-delivery-and-auth.md), [integration guide](docs/integrations/web-scrobbler.md)). M2 (domain models, repository ports, and the schema in [ADR 0006](docs/decisions/0006-domain-model-and-schema.md)) is complete on `feat/domain-models`. Next: M3, `feat/sqlite-persistence` (sqlite-jdbc, Flyway `V1` from ADR 0006, JDBC repositories, integration tests).
+- The Web Scrobbler localhost spike is done: delivery to `127.0.0.1` works and the auth mechanism is decided ([ADR 0005](docs/decisions/0005-webscrobbler-webhook-delivery-and-auth.md), [integration guide](docs/integrations/web-scrobbler.md)). M2 (domain models, repository ports, and the schema in [ADR 0006](docs/decisions/0006-domain-model-and-schema.md)) is merged. In progress: M3 on `feat/sqlite-persistence` (sqlite-jdbc, Flyway `V1` from ADR 0006, JDBC repositories, integration tests).
 - Work through phases and milestones in order. Finish and validate each milestone before starting unrelated features.
 
 ## Tech Stack
@@ -148,16 +148,16 @@ Always use the wrapper. On Windows, `gradlew.bat` works from PowerShell and `./g
 4. **Artwork (M6):** extract the URL, validate, download, filesystem cache, placeholder fallback.
 5. **UI (M7):** design system, layout, Recently Played (5), loading, empty, and error states, auto-refresh.
 6. **Reliability (M8):** error handling, dedup, tests.
-7. **Optional (M9, post-MVP):** GitHub music-card SVG, secure credentials, more providers.
+7. **GitHub card (M9, in the first release):** GitHub music-card SVG of the last 5 plays, secure credentials. More providers stay post-MVP.
 8. **Release (M10):** jpackage installers, docs, GitHub Releases.
 
-**Outside the MVP:** GitHub card, analytics, social features, extra providers, Last.fm import, cloud sync, accounts, hosted backend.
+**Outside the MVP:** analytics, social features, extra providers, Last.fm import, cloud sync, accounts, hosted backend.
 
 ## Open Decisions
 
 Confirm these with the user and record each one as an ADR. Don't assume an answer.
 - Background/system-tray operation in the first release? (More important now: Web Scrobbler doesn't resend plays missed while Sonorune is closed.)
-- GitHub music card in the first release?
+- GitHub music card: **decided 2026-12-03 to include it in the first release** (it shows the last 5 plays on the user's GitHub profile). Design agreed in [ADR 0007](docs/decisions/0007-github-music-card.md) (Proposed): render the existing SVG design in Java, push to the profile repo via the GitHub API at most every 10 minutes and only when changed, token in OS secure storage, off by default.
 - JPMS / `module-info.java` for jpackage (revisit in Phase 8)
 
 Settled (see `docs/decisions/`): the three-module layout and Kotlin DSL (0001), Java 21 + JavaFX 21 LTS (0002), SQLite + JDBC + Flyway (0003), the MIT license (0004), Web Scrobbler webhook delivery and auth (0005), and the domain model, identity rules and database schema (0006).
