@@ -14,6 +14,13 @@ class RepositoryExceptionTest {
     }
 
     @Test
+    void keepsTheMessageWithoutACause() {
+        assertThat(new RepositoryException("track 7 does not exist"))
+                .hasMessage("track 7 does not exist")
+                .hasNoCause();
+    }
+
+    @Test
     void keepsTheMessageAndCause() {
         IOException cause = new IOException("disk full");
 
