@@ -13,7 +13,7 @@ Guidance for Claude Code when working in this repository.
 ## Current Status
 
 - Phase 1 (Project Foundation, M1) is complete: Gradle multi-module build, package layout, the JavaFX entry point and window, Spotless, SpotBugs, JaCoCo, CI, Dependabot, the [architecture overview](docs/architecture/overview.md), ADRs 0001–0004, and the community files.
-- The Web Scrobbler localhost spike is done: delivery to `127.0.0.1` works and the auth mechanism is decided ([ADR 0005](docs/decisions/0005-webscrobbler-webhook-delivery-and-auth.md), [integration guide](docs/integrations/web-scrobbler.md)). Phase 2 domain models are in progress on `feat/domain-models`: `NameKey`, typed IDs, `InvalidMetadataException` and `Artist` are done, then `Album`, `Track`, `ListeningEvent`, `PlayReport`, `RecentPlay`, the repository ports, and completing ADR 0006.
+- The Web Scrobbler localhost spike is done: delivery to `127.0.0.1` works and the auth mechanism is decided ([ADR 0005](docs/decisions/0005-webscrobbler-webhook-delivery-and-auth.md), [integration guide](docs/integrations/web-scrobbler.md)). Phase 2 domain models are in progress on `feat/domain-models`: `NameKey`, typed IDs, `InvalidMetadataException`, `Artist`, `Album` and `Track` are done, then `ListeningEvent`, `PlayReport`, `RecentPlay`, the repository ports, and completing ADR 0006.
 - Work through phases and milestones in order. Finish and validate each milestone before starting unrelated features.
 
 ## Tech Stack
@@ -82,7 +82,7 @@ Web Scrobbler → `POST http://127.0.0.1:<port>/webhook/webscrobbler/<token>` �
 - Models: `Track`, `Artist`, `Album`, `ListeningEvent`. They are immutable where practical (records are fine), and a ListeningEvent's identifying fields can't change after it's created.
 - Only `scrobble` events are persisted to history. `nowplaying`, `paused`, and `resumedplaying` update in-memory playback state only. `loved` is out of scope for now.
 - Match names with `NameKey` (NFC, stripped, whitespace collapsed, lowercased with `Locale.ROOT`); display the first-seen text. A track is identified by artist + title, never album; it keeps the first non-empty album seen. Multi-performer credits ("NF & mgk") are one artist, never split. See [ADR 0006](docs/decisions/0006-domain-model-and-schema.md).
-- Bad external metadata (blank title/artist) throws the unchecked `InvalidMetadataException`; null IDs are programming errors (`NullPointerException`).
+- Missing **required** metadata (blank title/artist) throws the unchecked `InvalidMetadataException` and the play is rejected. Invalid **optional** values (non-positive duration, non-`https` artwork URL) are turned into absent values by the adapter, never rejecting the play. Null IDs are programming errors (`NullPointerException`).
 - Deduplicate duplicate deliveries with the natural key **(startTimestamp, artist, track)**. A repeat play of the same song has a different start time. Order history by `metadata.startTimestamp` (when the play started), not by `time` or arrival order.
 - Missing metadata (album, artist, artwork, an invalid URL) must never crash the app or produce misleading data. Store absent values as absent; don't invent them.
 
