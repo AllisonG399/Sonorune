@@ -12,7 +12,8 @@ Guidance for Claude Code when working in this repository.
 
 ## Current Status
 
-- Phase 1 (Project Foundation) is in progress. Done so far: Gradle multi-module build, package layout, the JavaFX entry point and window, Spotless, SpotBugs, JaCoCo, the GitHub Actions CI workflow, Dependabot, the [architecture overview](docs/architecture/overview.md), and ADRs 0001–0004. Community files (CONTRIBUTING, SECURITY, CODE_OF_CONDUCT, CHANGELOG, issue/PR templates) are on `docs/community-files`; M1 is complete once that merges into `develop`.
+- Phase 1 (Project Foundation, M1) is complete: Gradle multi-module build, package layout, the JavaFX entry point and window, Spotless, SpotBugs, JaCoCo, CI, Dependabot, the [architecture overview](docs/architecture/overview.md), ADRs 0001–0004, and the community files.
+- The Web Scrobbler localhost spike is done: delivery to `127.0.0.1` works and the auth mechanism is decided ([ADR 0005](docs/decisions/0005-webscrobbler-webhook-delivery-and-auth.md), [integration guide](docs/integrations/web-scrobbler.md)). Next: Phase 2 domain models (`feat/domain-models`).
 - Work through phases and milestones in order. Finish and validate each milestone before starting unrelated features.
 
 ## Tech Stack
@@ -73,26 +74,29 @@ sonorune/
 - The application layer depends on abstractions, for example `ListeningEventRepository`, never `SqliteListeningEventRepository`.
 
 ### Event flow
-Web Scrobbler → `POST http://127.0.0.1:<port>/webhook/webscrobbler` → receiver (validate, respond fast) → parser → adapter (normalize to the internal event) → `ListeningEventProcessor` → find or create Track/Artist/Album → save `ListeningEvent` → artwork resolution (async) → notify observers → ViewModel reloads the 5 most recent → JavaFX UI.
+Web Scrobbler → `POST http://127.0.0.1:<port>/webhook/webscrobbler/<token>` → receiver (validate, respond fast) → parser → adapter (normalize to the internal event) → `ListeningEventProcessor` → find or create Track/Artist/Album → save `ListeningEvent` → artwork resolution (async) → notify observers → ViewModel reloads the 5 most recent → JavaFX UI.
 
 ## Domain Rules
 
 - **Track and ListeningEvent are separate.** Playing one song five times gives 1 Track row and 5 ListeningEvent rows.
 - Models: `Track`, `Artist`, `Album`, `ListeningEvent`. They are immutable where practical (records are fine), and a ListeningEvent's identifying fields can't change after it's created.
 - Only `scrobble` events are persisted to history. `nowplaying`, `paused`, and `resumedplaying` update in-memory playback state only. `loved` is out of scope for now.
-- Deduplicate retried or duplicate webhooks (for example with `existsBySourceEventId` or a natural key on track identity plus timestamp). Order history by the event timestamp, not by arrival time, because events can arrive out of order.
+- Deduplicate duplicate deliveries with the natural key **(startTimestamp, artist, track)**. A repeat play of the same song has a different start time. Order history by `metadata.startTimestamp` (when the play started), not by `time` or arrival order.
 - Missing metadata (album, artist, artwork, an invalid URL) must never crash the app or produce misleading data. Store absent values as absent; don't invent them.
 
 ## Web Scrobbler Integration
 
 - Reference: https://github.com/web-scrobbler/web-scrobbler/wiki/Webhook-API
-- Likely payload fields (**verify them against captured real events before relying on them**): `eventName`, `time`, `data.song.processed.{track,artist,album}`, `parsed.{trackArt,duration,currentTime,isPlaying}`, `metadata.{trackArtUrl,trackUrl}`, `connectorLabel`.
-- Acknowledge the request promptly with a 2xx response, then hand off processing. **Never download artwork before responding.**
-- The authentication mechanism, and whether Web Scrobbler can deliver to localhost, are still unconfirmed. Prove both with a minimal proof of concept (Phase 3 / M4) before building on them.
+- Verified behaviour, payload fields, field mapping and quirks: [docs/integrations/web-scrobbler.md](docs/integrations/web-scrobbler.md). Decisions: [ADR 0005](docs/decisions/0005-webscrobbler-webhook-delivery-and-auth.md). Real sanitised payloads: `infrastructure/src/test/resources/webscrobbler/`. Use these, not the wiki, as the source of truth (for example, the wiki's `connectorLabel` doesn't exist; use `connector.id`).
+- **Auth:** a random 128-bit token in the URL path (constant-time compare, wrong token → 404), plus rejecting any non-extension `Origin`. Never log the token.
+- Reply 200 as soon as the request is validated, then hand off processing. Unsupported events also get 200. **Never download artwork before responding.**
+- **Web Scrobbler never retries.** A validated `scrobble` must be persisted, never dropped by downstream failures. Plays made while Sonorune isn't running are lost.
+- The first `nowplaying` after a track change mixes two songs' metadata. Only the latest `nowplaying` (by `time`) counts, and it's never persisted.
+- Always decode bodies as UTF-8; there's no charset in `Content-Type`.
 
 ## Security (non-negotiable)
 
-- Bind the receiver to `127.0.0.1` only, never `0.0.0.0`. Enforce a request size limit and timeouts, handle malformed JSON safely, and authenticate requests once the mechanism is confirmed.
+- Bind the receiver to `127.0.0.1` only, never `0.0.0.0`. Enforce a request size limit and timeouts, handle malformed JSON safely, and authenticate requests as described in ADR 0005 (64 KiB body limit).
 - Use prepared statements only. Never build SQL by string concatenation. Enable SQLite foreign keys (`PRAGMA foreign_keys = ON`).
 - Use HTTPS for outbound calls. Set timeouts and a maximum download size. Check that downloaded artwork really is an image, and don't trust arbitrary remote URLs.
 - Store credentials (future GitHub token) in OS secure storage only. Never put them in plaintext config or `java.util.prefs`, and never write them to logs or exception messages.
@@ -151,12 +155,11 @@ Always use the wrapper. On Windows, `gradlew.bat` works from PowerShell and `./g
 
 Confirm these with the user and record each one as an ADR. Don't assume an answer.
 - Final DB schema
-- Webhook auth mechanism and localhost delivery compatibility
-- Background/system-tray operation in the first release?
+- Background/system-tray operation in the first release? (More important now: Web Scrobbler doesn't resend plays missed while Sonorune is closed.)
 - GitHub music card in the first release?
 - JPMS / `module-info.java` for jpackage (revisit in Phase 8)
 
-Settled (see `docs/decisions/`): the three-module layout and Kotlin DSL (0001), Java 21 + JavaFX 21 LTS (0002), SQLite + JDBC + Flyway (0003), and the MIT license (0004).
+Settled (see `docs/decisions/`): the three-module layout and Kotlin DSL (0001), Java 21 + JavaFX 21 LTS (0002), SQLite + JDBC + Flyway (0003), the MIT license (0004), and Web Scrobbler webhook delivery and auth (0005).
 
 ## Third-Party Rights
 

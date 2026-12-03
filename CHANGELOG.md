@@ -14,3 +14,5 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - GitHub Actions CI workflow and weekly Dependabot updates.
 - Architecture overview and ADRs 0001–0004 (module boundaries, Java and JavaFX versions, SQLite with JDBC and Flyway, MIT license).
 - Community files: contributing guide, security policy, code of conduct, changelog, and issue and pull request templates.
+- ADR 0005 and a Web Scrobbler integration guide, based on a localhost proof of concept: delivery to `127.0.0.1` works, and the webhook is authenticated with a secret URL token plus an Origin check.
+- Sanitised real Web Scrobbler payloads as test fixtures.

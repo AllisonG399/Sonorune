@@ -1,0 +1,69 @@
+{
+  "eventName": "nowplaying",
+  "time": 1796320124297,
+  "data": {
+    "song": {
+      "parsed": {
+        "track": "Tempo",
+        "artist": "Lizzo",
+        "albumArtist": null,
+        "album": null,
+        "duration": null,
+        "uniqueID": "ftihfwSG7PQ",
+        "currentTime": null,
+        "isPlaying": true,
+        "trackArt": "https://yt3.googleusercontent.com/ZyElEZLT9zhP-K4FoE0YnnCZCVHnflQWD5RfBPsw4DSHPQaEMdW_bnon9_Dqikc1rTlP9doQumhvqYQ9=w544-h544-l90-rj",
+        "isPodcast": false,
+        "originUrl": "https://music.youtube.com/",
+        "scrobblingDisallowedReason": null
+      },
+      "processed": {
+        "track": "Tempo",
+        "artist": "Lizzo",
+        "albumArtist": null,
+        "duration": 175
+      },
+      "noRegex": {
+        "track": "Tempo",
+        "artist": "Lizzo",
+        "albumArtist": null,
+        "duration": null
+      },
+      "flags": {
+        "isScrobbled": false,
+        "isCorrectedByUser": false,
+        "isRegexEditedByUser": {
+          "track": false,
+          "artist": false,
+          "album": false,
+          "albumArtist": false
+        },
+        "isAlbumFetched": true,
+        "isValid": true,
+        "isMarkedAsPlaying": true,
+        "isSkipped": false,
+        "isReplaying": false,
+        "hasBlockedTag": false,
+        "isLovedInService": null,
+        "finishedProcessing": true
+      },
+      "metadata": {
+        "userloved": false,
+        "startTimestamp": 1796320124,
+        "label": "YouTube Music",
+        "artistUrl": "https://www.last.fm/music/Lizzo",
+        "trackUrl": "https://www.last.fm/music/Lizzo/_/Tempo",
+        "userPlayCount": 0
+      },
+      "connector": {
+        "label": "YouTube Music",
+        "matches": [
+          "*://music.youtube.com/*"
+        ],
+        "js": "youtube-music.js",
+        "id": "youtube-music"
+      },
+      "controllerTabId": 0
+    }
+  }
+}

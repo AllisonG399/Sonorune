@@ -8,3 +8,4 @@ Each significant decision is recorded as `NNNN-short-title.md` with these sectio
 | [0002](0002-java-and-javafx-versions.md) | Java 21 and JavaFX 21 LTS | Accepted |
 | [0003](0003-sqlite-jdbc-flyway.md) | SQLite with plain JDBC and Flyway | Accepted |
 | [0004](0004-mit-license.md) | MIT license | Accepted |
+| [0005](0005-webscrobbler-webhook-delivery-and-auth.md) | Web Scrobbler webhook delivery and authentication | Accepted |
