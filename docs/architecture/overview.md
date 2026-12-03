@@ -45,7 +45,7 @@ sequenceDiagram
     participant ART as Artwork service + cache
     participant VM as RecentlyPlayed ViewModel (app)
 
-    WS->>R: POST /webhook/webscrobbler (127.0.0.1)
+    WS->>R: POST /webhook/webscrobbler/<token> (127.0.0.1)
     R-->>WS: 2xx (acknowledge immediately)
     R->>A: raw JSON (background thread)
     A->>P: normalized event
@@ -64,10 +64,10 @@ sequenceDiagram
 
 - **Track ≠ ListeningEvent.** One song played five times gives 1 Track and 5 ListeningEvents.
 - **Only `scrobble` events are persisted.** Other event types change only the in-memory playback state.
-- **Duplicates and ordering:** retried webhooks are deduplicated, and history is ordered by event timestamp, not arrival time.
+- **Duplicates and ordering:** duplicate deliveries are deduplicated on (startTimestamp, artist, track), and history is ordered by the play's start time, not arrival time. See [ADR 0005](../decisions/0005-webscrobbler-webhook-delivery-and-auth.md).
 - **Missing metadata** is stored as absent and never invented. It must never crash the app.
 - **Threading:** network, database, and image work never run on the JavaFX Application Thread. Results reach the UI only via `Platform.runLater` or bound properties.
-- **Security:** the receiver binds to `127.0.0.1` only. SQL uses prepared statements only. Outbound requests use HTTPS, with timeouts and size limits.
+- **Security:** the receiver binds to `127.0.0.1` only and requires a secret token in the URL path. SQL uses prepared statements only. Outbound requests use HTTPS, with timeouts and size limits.
 
 ## Package map
 

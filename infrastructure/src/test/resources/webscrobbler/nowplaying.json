@@ -1,0 +1,73 @@
+{
+  "eventName": "nowplaying",
+  "time": 1796318179875,
+  "data": {
+    "song": {
+      "parsed": {
+        "track": "The Monster",
+        "artist": "Eminem",
+        "albumArtist": null,
+        "album": "The Marshall Mathers LP2 (Deluxe)",
+        "duration": null,
+        "uniqueID": "SQVkYgkMzhY",
+        "currentTime": null,
+        "isPlaying": true,
+        "trackArt": "https://yt3.googleusercontent.com/Y1g2sIdzam7aOAuJUJbOc015H8_BQ1XzdKsY8KIEn4JT5wekLrJ5RurMQLz28l2YxyNknDtXfkUb4x0=w544-h544-l90-rj",
+        "isPodcast": false,
+        "originUrl": "https://music.youtube.com/",
+        "scrobblingDisallowedReason": null
+      },
+      "processed": {
+        "track": "The Monster",
+        "artist": "Eminem",
+        "albumArtist": null,
+        "album": "The Marshall Mathers LP2 (Deluxe)",
+        "duration": 250
+      },
+      "noRegex": {
+        "track": "The Monster",
+        "artist": "Eminem",
+        "albumArtist": null,
+        "album": "The Marshall Mathers LP2 (Deluxe)",
+        "duration": null
+      },
+      "flags": {
+        "isScrobbled": false,
+        "isCorrectedByUser": false,
+        "isRegexEditedByUser": {
+          "track": false,
+          "artist": false,
+          "album": false,
+          "albumArtist": false
+        },
+        "isAlbumFetched": false,
+        "isValid": true,
+        "isMarkedAsPlaying": true,
+        "isSkipped": false,
+        "isReplaying": false,
+        "hasBlockedTag": false,
+        "isLovedInService": false,
+        "finishedProcessing": true
+      },
+      "metadata": {
+        "userloved": false,
+        "startTimestamp": 1796318179,
+        "label": "YouTube Music",
+        "trackArtUrl": "https://lastfm-img.freetls.fastly.net/i/u/300x300/b342c5474f978937730cd5e3220c3182.png",
+        "artistUrl": "https://www.last.fm/music/Eminem",
+        "trackUrl": "https://www.last.fm/music/Eminem/_/The+Monster",
+        "albumUrl": "https://www.last.fm/music/Eminem/The+Marshall+Mathers+LP2",
+        "userPlayCount": 0
+      },
+      "connector": {
+        "label": "YouTube Music",
+        "matches": [
+          "*://music.youtube.com/*"
+        ],
+        "js": "youtube-music.js",
+        "id": "youtube-music"
+      },
+      "controllerTabId": 0
+    }
+  }
+}

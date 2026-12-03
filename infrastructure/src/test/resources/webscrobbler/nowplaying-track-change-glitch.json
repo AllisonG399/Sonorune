@@ -1,0 +1,73 @@
+{
+  "eventName": "nowplaying",
+  "time": 1796317758865,
+  "data": {
+    "song": {
+      "parsed": {
+        "track": "Love Me Insane",
+        "artist": "Avril Lavigne",
+        "albumArtist": null,
+        "album": "Head Above Water",
+        "duration": null,
+        "uniqueID": "zduINsfEj_8",
+        "currentTime": null,
+        "isPlaying": true,
+        "trackArt": "https://yt3.googleusercontent.com/tTljfdtVmhzF90UeEfUKMXmN7B7WBcR5T8U9aVer08HJ5GT1ZdqKnScc_rb3OFXl55lY484pfxWk8a80=w544-h544-l90-rj",
+        "isPodcast": false,
+        "originUrl": "https://music.youtube.com/",
+        "scrobblingDisallowedReason": null
+      },
+      "processed": {
+        "track": "Love Me Insane",
+        "artist": "Avril Lavigne",
+        "albumArtist": null,
+        "album": "Head Above Water",
+        "duration": 182
+      },
+      "noRegex": {
+        "track": "Love Me Insane",
+        "artist": "Avril Lavigne",
+        "albumArtist": null,
+        "album": "Head Above Water",
+        "duration": null
+      },
+      "flags": {
+        "isScrobbled": false,
+        "isCorrectedByUser": false,
+        "isRegexEditedByUser": {
+          "track": false,
+          "artist": false,
+          "album": false,
+          "albumArtist": false
+        },
+        "isAlbumFetched": false,
+        "isValid": true,
+        "isMarkedAsPlaying": true,
+        "isSkipped": false,
+        "isReplaying": false,
+        "hasBlockedTag": false,
+        "isLovedInService": false,
+        "finishedProcessing": true
+      },
+      "metadata": {
+        "userloved": false,
+        "startTimestamp": 1796317758,
+        "label": "YouTube Music",
+        "trackArtUrl": "https://lastfm-img.freetls.fastly.net/i/u/300x300/6c6143ff963a4a39e4c63625daf47df4.png",
+        "artistUrl": "https://www.last.fm/music/Avril+Lavigne",
+        "trackUrl": "https://www.last.fm/music/Avril+Lavigne/_/Love+Me+Insane",
+        "albumUrl": "https://www.last.fm/music/Avril+Lavigne/Head+Above+Water",
+        "userPlayCount": 0
+      },
+      "connector": {
+        "label": "YouTube Music",
+        "matches": [
+          "*://music.youtube.com/*"
+        ],
+        "js": "youtube-music.js",
+        "id": "youtube-music"
+      },
+      "controllerTabId": 0
+    }
+  }
+}
