@@ -1,7 +1,10 @@
 package com.sonorune.app.config;
 
+import com.sonorune.core.application.service.ArtworkService;
 import com.sonorune.core.application.service.ListeningEventProcessor;
 import com.sonorune.core.application.service.PlaybackTracker;
+import com.sonorune.infrastructure.artwork.cache.FileArtworkCache;
+import com.sonorune.infrastructure.artwork.provider.HttpArtworkProvider;
 import com.sonorune.infrastructure.database.configuration.DatabaseMigrator;
 import com.sonorune.infrastructure.database.configuration.SqliteConnectionFactory;
 import com.sonorune.infrastructure.database.repository.JdbcAlbumRepository;
@@ -37,6 +40,7 @@ public final class AppServices implements AutoCloseable {
     private final AppDataPaths paths;
     private final Clock clock = Clock.systemUTC();
     private final PlaybackTracker playback = new PlaybackTracker(clock);
+    private final ArtworkService artwork;
     private final Object lock = new Object();
     private WebhookReceiver receiver; // guarded by lock
 
@@ -47,6 +51,12 @@ public final class AppServices implements AutoCloseable {
      */
     public AppServices(AppDataPaths paths) {
         this.paths = Objects.requireNonNull(paths, "paths must not be null");
+        // Building the service opens nothing; its download thread starts with the first cover.
+        this.artwork =
+                ArtworkService.create(
+                        HttpArtworkProvider.create(),
+                        FileArtworkCache.inDataDirectoryOf(paths),
+                        clock);
     }
 
     /**
@@ -68,9 +78,18 @@ public final class AppServices implements AutoCloseable {
     }
 
     /**
+     * Returns the artwork service, for the UI (M7) and the GitHub card (M9).
+     *
+     * @return the service that finds cached or downloads missing covers
+     */
+    public ArtworkService artwork() {
+        return artwork;
+    }
+
+    /**
      * Loads the settings, brings the database schema up to date, builds the processing chain
-     * (parser → adapter → processor → JDBC repositories), and starts the webhook receiver. Blocks
-     * while doing so.
+     * (parser → adapter → processor → JDBC repositories, with artwork fetched after each new play),
+     * and starts the webhook receiver. Blocks while doing so.
      *
      * @return the webhook URL to show the user; contains the secret token, so never log it
      * @throws IOException if the receiver's port is in use ({@link BindException}) or files can't
@@ -90,6 +109,8 @@ public final class AppServices implements AutoCloseable {
                         new JdbcAlbumRepository(database),
                         new JdbcTrackRepository(database),
                         new JdbcListeningEventRepository(database, clock));
+        // Observer: each newly saved play's cover is fetched in the background (ADR 0010).
+        processor.addListener(artwork);
         WebScrobblerSink sink =
                 new WebScrobblerSink(
                         new WebScrobblerParser(), new WebScrobblerAdapter(), processor, playback);
@@ -102,15 +123,19 @@ public final class AppServices implements AutoCloseable {
         return created.webhookUrl();
     }
 
-    /** Stops the webhook receiver. Safe to call if {@link #start()} failed or never ran. */
+    /**
+     * Stops the webhook receiver, then the artwork downloads. Safe to call if {@link #start()}
+     * failed or never ran.
+     */
     @Override
     public void close() {
         synchronized (lock) {
             if (receiver != null) {
-                receiver.close();
+                receiver.close(); // first: no new plays, so no new downloads are queued
                 receiver = null;
             }
         }
+        artwork.close();
     }
 
     /**
