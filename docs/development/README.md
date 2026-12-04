@@ -52,6 +52,12 @@ If a song you played past its halfway point produced no `Received a 'scrobble' w
 
 The version is set once, in `gradle.properties` (`0.1.0-SNAPSHOT` while developing; the plain number for a release). The build writes it into `sonorune-version.properties` in the app's resources, and `AppVersion` reads it for the log's first line and the "About" line at the bottom of Settings ([ADR 0018](../decisions/0018-packaging-and-release.md)).
 
+## Packaging
+
+The installer is built on Windows with the JDK's `jlink` and `jpackage` and the WiX Toolset 3.14 ([ADR 0018](../decisions/0018-packaging-and-release.md)).
+
+- `./gradlew :app:windowsIcon` makes `app/build/packaging/sonorune.ico` from `images/logo.png`. Replace the PNG to change the icon.
+
 ## Tests
 
 - **Unit tests** (`core`) need nothing external.
