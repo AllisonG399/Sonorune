@@ -95,7 +95,7 @@ Web Scrobbler â†’ `POST http://127.0.0.1:<port>/webhook/webscrobbler/<token>` â†
 - **Auth:** a random 128-bit token in the URL path (constant-time compare, wrong token â†’ 404), plus rejecting any non-extension `Origin`. Never log the token.
 - **Reply timing (ADR 0008):** a `scrobble` is saved to SQLite *before* replying: 200 if saved or a duplicate, 500 if the save failed, 200 (logged) for unusable metadata. `nowplaying`/`paused`/`resumedplaying` update memory and get 200 immediately; unknown events get 200; malformed JSON gets 400. **Never download artwork or publish the card before responding.**
 - Settings live in `sonorune.properties` in the data folder (`java.util.Properties`, written atomically). The webhook URL is shown in the main window with a Copy button, never in logs.
-- **Web Scrobbler never retries.** A validated `scrobble` must be persisted, never dropped by downstream failures. Plays made while Sonorune isn't running are lost; the `runInBackground` setting (ADR 0012, off by default) keeps it recording in the system tray.
+- **Web Scrobbler never retries.** A validated `scrobble` must be persisted, never dropped by downstream failures. Plays made while Sonorune isn't running are lost; the "Keep recording when the window is closed" setting (`background.enabled`, ADR 0012, off by default) keeps it recording in the system tray. With it off, closing first shows a notice that recording stops.
 - The first `nowplaying` after a track change mixes two songs' metadata. Only the latest playback event (by `time`) counts, and it's never persisted: `PlaybackTracker` keeps it in memory and expires it after the song's duration (or 10 minutes) without news.
 - `PlayListener`s (Observer) are told about each new play on the webhook thread, before the reply: they must return quickly and hand real work to another thread.
 - Always decode bodies as UTF-8; there's no charset in `Content-Type`.
@@ -111,7 +111,7 @@ Web Scrobbler â†’ `POST http://127.0.0.1:<port>/webhook/webscrobbler/<token>` â†
 
 ## UI design (ADR 0011)
 
-- **Unique, clean, and cozy** (warm, plants, reading with music, slightly retro), as clean as YouTube Music or Last.fm. It must not look AI-generated or generic. The GitHub card is a separate design and is not copied.
+- **Unique, clean, and cozy** (warm, plants, reading with music, slightly retro), as clean as YouTube Music or Last.fm. It must not look AI-generated or generic. The GitHub card is a separate design (being restyled for M9, ADR 0007).
 - **Six colors only**, from the logo: `#97867f` record gray (window), `#f6f2e7` cream (paper panels, text on teal), `#273a3e` teal (now-playing panel, main text, Copy), `#56453b` brown (secondary text), `#e0c0b1` peach (row lines, hover, text on teal), `#b06419` orange (live dot and focus only). No dark brown, no green.
 - Content sits on cream "paper" panels inside the gray window, because no palette color is readable as small text on the gray (max 3.4:1). Only the large wordmark sits on the gray.
 - `app.css` uses only **role** tokens (`window-bg`, `paper-bg`, `text`, `panel-bg`, `row-line`, ...); `theme.css` maps roles to the six colors. Never put a hex value in `app.css`.
@@ -171,7 +171,7 @@ Always use the wrapper. On Windows, `gradlew.bat` works from PowerShell and `./g
 ## Open Decisions
 
 Confirm these with the user and record each one as an ADR. Don't assume an answer.
-- GitHub music card: **decided 2026-12-03 to include it in the first release** (it shows the last 5 plays on the user's GitHub profile). Design agreed in [ADR 0007](docs/decisions/0007-github-music-card.md) (Proposed): render the existing SVG design in Java, push to the profile repo via the GitHub API at most every 10 minutes and only when changed, token in OS secure storage, off by default.
+- GitHub music card: **decided 2026-12-03 to include it in the first release** (it shows the last 5 plays on the user's GitHub profile). **Decided 2026-12-04 to change its look**; the new design is still to be agreed (before M9) and recorded in ADR 0007. Design agreed in [ADR 0007](docs/decisions/0007-github-music-card.md) (Proposed): render the existing SVG design in Java, push to the profile repo via the GitHub API at most every 10 minutes and only when changed, token in OS secure storage, off by default.
 - JPMS / `module-info.java` for jpackage (revisit in Phase 8)
 
 Settled (see `docs/decisions/`): the three-module layout and Kotlin DSL (0001), Java 21 + JavaFX 21 LTS (0002), SQLite + JDBC + Flyway (0003), the MIT license (0004), Web Scrobbler webhook delivery and auth (0005), the domain model, identity rules and database schema (0006), webhook receiver behaviour and settings (0008), JSON parsing with Jackson 3 (0009), artwork download and caching (0010), the desktop UI design (0011), and running in the background as an opt-in setting with a tray icon, start at login later (0012). Proposed: the GitHub music card (0007).

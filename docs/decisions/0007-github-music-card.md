@@ -47,7 +47,7 @@ On 2026-12-03 it was decided to include the card in the **first release**, not a
 
 ## Consequences
 
-- The card's design stays exactly as it is (confirmed 2026-12-03, ADR 0011). Options to restyle it are a later feature, after the first release.
+- The card's design was first kept exactly as it is (2026-12-03). On 2026-12-04 the maintainer decided to **change the card's look**; the new design is agreed before the card is built in M9 and recorded here. User-selectable style options remain a later feature, after the first release.
 - The card only updates while Sonorune is running, the same limit as recording plays. The opt-in `runInBackground` setting (ADR 0012) keeps it running with the window closed.
 - The profile repository gets up to about six commits an hour while listening, and none while idle.
 - The card publicly shows what the user listens to. That's the purpose of the feature, so it is strictly opt-in.
