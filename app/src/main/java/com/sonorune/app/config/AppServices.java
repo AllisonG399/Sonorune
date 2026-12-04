@@ -2,6 +2,7 @@ package com.sonorune.app.config;
 
 import com.sonorune.core.application.service.ArtworkService;
 import com.sonorune.core.application.service.ListeningEventProcessor;
+import com.sonorune.core.application.service.PlayListener;
 import com.sonorune.core.application.service.PlaybackTracker;
 import com.sonorune.core.application.usecase.GetNowPlaying;
 import com.sonorune.core.application.usecase.GetRecentPlays;
@@ -24,7 +25,9 @@ import java.io.IOException;
 import java.net.BindException;
 import java.net.URI;
 import java.time.Clock;
+import java.util.List;
 import java.util.Objects;
+import java.util.concurrent.CopyOnWriteArrayList;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -45,6 +48,7 @@ public final class AppServices implements AutoCloseable {
     private final ArtworkService artwork;
     private final SqliteConnectionFactory database;
     private final JdbcListeningEventRepository events;
+    private final List<PlayListener> playListeners = new CopyOnWriteArrayList<>();
     private final Object lock = new Object();
     private WebhookReceiver receiver; // guarded by lock
 
@@ -104,6 +108,25 @@ public final class AppServices implements AutoCloseable {
     }
 
     /**
+     * Registers a listener to be told about every new play once {@link #start()} has run, for
+     * example to refresh the window (Observer). Like every {@link PlayListener}, it is called on
+     * the webhook thread and must return quickly.
+     *
+     * @param listener the listener
+     * @throws NullPointerException if {@code listener} is null
+     * @throws IllegalStateException if {@link #start()} has already run
+     */
+    public void addPlayListener(PlayListener listener) {
+        Objects.requireNonNull(listener, "listener must not be null");
+        synchronized (lock) {
+            if (receiver != null) {
+                throw new IllegalStateException("add play listeners before start()");
+            }
+            playListeners.add(listener);
+        }
+    }
+
+    /**
      * Returns the artwork service, for the UI (M7) and the GitHub card (M9).
      *
      * @return the service that finds cached or downloads missing covers
@@ -136,6 +159,8 @@ public final class AppServices implements AutoCloseable {
                         events);
         // Observer: each newly saved play's cover is fetched in the background (ADR 0010).
         processor.addListener(artwork);
+        // Then the UI's listeners, so a new play's cover download is already queued.
+        playListeners.forEach(processor::addListener);
         WebScrobblerSink sink =
                 new WebScrobblerSink(
                         new WebScrobblerParser(), new WebScrobblerAdapter(), processor, playback);
