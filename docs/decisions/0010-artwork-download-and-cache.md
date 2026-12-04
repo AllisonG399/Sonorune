@@ -44,7 +44,7 @@ A future Last.fm-style dashboard (outside the MVP) would want covers for songs p
 
 - Files live in `artwork/` inside the data folder (`AppDataPaths`).
 - Each file is named by the **SHA-256 of its URL**, plus `.jpg` or `.png`. The same URL is downloaded once, however many tracks or plays use it.
-- Each file is written atomically: a temporary file, then a move (as for settings, ADR 0008).
+- Each file is written atomically: a temporary file, then a move (as for settings, ADR 0008). Stores are serialized, and a file that already has the same bytes isn't rewritten: on Windows, replacing a file fails while another thread replaces it or the window reads it.
 - **Every cover is kept; there is no size limit.** Covers are stored once per distinct URL, about 50 KB each, which comes to roughly 250 MB a year for a heavy listener. Keeping them preserves covers whose URLs stop working, which a future dashboard would need. The folder is a plain cache: deleting it is safe, and covers are downloaded again on demand wherever their URLs still work.
 
 ## Consequences
