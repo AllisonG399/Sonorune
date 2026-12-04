@@ -13,6 +13,9 @@ import com.sonorune.app.ui.common.RefreshOnNewPlay;
 import com.sonorune.app.ui.errors.ErrorBannerController;
 import com.sonorune.app.ui.errors.ErrorBannerViewModel;
 import com.sonorune.app.ui.errors.UncaughtErrorHandler;
+import com.sonorune.app.ui.githubcard.GitHubCardActions;
+import com.sonorune.app.ui.githubcard.GitHubCardController;
+import com.sonorune.app.ui.githubcard.GitHubCardViewModel;
 import com.sonorune.app.ui.logs.LogFolderController;
 import com.sonorune.app.ui.recentlyplayed.NowPlayingController;
 import com.sonorune.app.ui.recentlyplayed.NowPlayingViewModel;
@@ -21,6 +24,9 @@ import com.sonorune.app.ui.recentlyplayed.RecentlyPlayedViewModel;
 import com.sonorune.app.ui.recentlyplayed.RelativeTimeFormatter;
 import com.sonorune.app.ui.webhook.WebhookUrlController;
 import com.sonorune.app.ui.webhook.WebhookUrlViewModel;
+import com.sonorune.core.domain.model.CardSetup;
+import com.sonorune.core.domain.model.CardToken;
+import com.sonorune.core.ports.CardTokenStoreException;
 import com.sonorune.infrastructure.filesystem.BackgroundSettings;
 import com.sonorune.infrastructure.filesystem.SingleInstance;
 import java.io.IOException;
@@ -95,6 +101,12 @@ public final class SonoruneApplication extends Application {
             new BackgroundViewModel(
                     services::saveBackgroundSettings,
                     BackgroundRunner.deliveringToFxThread(settingsWorker));
+    // The GitHub card's settings (ADR 0007): blocking work on the settings worker.
+    private final GitHubCardViewModel cardSettings =
+            new GitHubCardViewModel(
+                    new CardActions(),
+                    BackgroundRunner.deliveringToFxThread(settingsWorker),
+                    Clock.systemDefaultZone());
     // Tray clicks arrive on the AWT event thread: hand them to the JavaFX thread.
     private final SystemTrayIcon tray =
             new SystemTrayIcon(
@@ -186,6 +198,9 @@ public final class SonoruneApplication extends Application {
         background.runInBackgroundProperty().addListener((observable, was, is) -> updateTray());
         background.trayAvailableProperty().addListener((observable, was, is) -> updateTray());
         loadBackgroundSettings();
+        services.addCardStatusListener(
+                status -> Platform.runLater(() -> cardSettings.statusChanged(status)));
+        loadCardSettings();
         SingleInstance instance = singleInstance;
         if (instance != null) {
             // A second launch asks for the window: bring it back, even from the tray.
@@ -315,6 +330,67 @@ public final class SonoruneApplication extends Application {
 
     private record LoadedBackground(BackgroundSettings settings, boolean trayAvailable) {}
 
+    /** Reads the card's settings and whether a token is saved, both off the JavaFX thread. */
+    private void loadCardSettings() {
+        BackgroundRunner.deliveringToFxThread(settingsWorker)
+                .run(
+                        "Loading the GitHub card settings",
+                        () -> {
+                            CardSetup setup = services.loadCardSetup();
+                            services.configureCard(setup);
+                            try {
+                                return new LoadedCard(setup, services.hasCardToken(), null);
+                            } catch (CardTokenStoreException e) {
+                                return new LoadedCard(setup, false, e.getMessage() + ".");
+                            }
+                        },
+                        loaded -> {
+                            cardSettings.loaded(loaded.setup(), loaded.hasToken());
+                            if (loaded.tokenProblem() != null) {
+                                cardSettings.tokenUnreadable(loaded.tokenProblem());
+                            }
+                        },
+                        failure -> {
+                            // Already logged; the card stays off.
+                        });
+    }
+
+    private record LoadedCard(CardSetup setup, boolean hasToken, String tokenProblem) {}
+
+    /** The card's settings' actions, backed by the services and the system's browser. */
+    private final class CardActions implements GitHubCardActions {
+
+        @Override
+        public void apply(CardSetup setup) {
+            services.applyCardSetup(setup);
+        }
+
+        @Override
+        public void saveToken(CardToken token) {
+            services.saveCardToken(token);
+        }
+
+        @Override
+        public void removeToken() {
+            services.removeCardToken();
+        }
+
+        @Override
+        public void publishNow() {
+            services.publishCardNow();
+        }
+
+        @Override
+        public Path renderPreview() throws IOException {
+            return services.renderCardPreview();
+        }
+
+        @Override
+        public void open(URI uri) {
+            getHostServices().showDocument(uri.toString());
+        }
+    }
+
     private void startServicesInBackground() {
         Task<URI> startup =
                 new Task<>() {
@@ -363,6 +439,9 @@ public final class SonoruneApplication extends Application {
         }
         if (type == BackgroundController.class) {
             return new BackgroundController(background);
+        }
+        if (type == GitHubCardController.class) {
+            return new GitHubCardController(cardSettings);
         }
         if (type == LogFolderController.class) {
             return new LogFolderController(this::openLogFolder);

@@ -442,3 +442,52 @@
     -fx-font-weight: bold;
 }
 
+/* --- The GitHub card's settings --- */
+
+.card-setting {
+    -fx-spacing: 6;
+}
+
+.field-label {
+    -fx-text-fill: text-primary;
+    -fx-font-size: 13px;
+    -fx-font-weight: bold;
+    -fx-padding: 6 0 0 0;
+}
+
+.field-row {
+    -fx-spacing: 8;
+    -fx-alignment: center-left;
+}
+
+.field-separator {
+    -fx-text-fill: text-secondary;
+}
+
+.card-field {
+    -fx-font-size: 13px;
+    -fx-background-color: field-bg;
+    -fx-background-radius: 4;
+    -fx-border-color: edge;
+    -fx-border-radius: 4;
+    -fx-text-fill: text-primary;
+    -fx-prompt-text-fill: text-secondary;
+    -fx-padding: 5 8 5 8;
+}
+
+.card-field:focus-visible,
+.card-field:focused {
+    -fx-border-color: highlight; /* typing here: show where */
+}
+
+.card-status {
+    -fx-text-fill: text-primary;
+    -fx-font-size: 13px;
+    -fx-font-weight: bold;
+    -fx-padding: 6 0 0 0;
+}
+
+.card-status:problem {
+    -fx-text-fill: text-secondary;
+}
+

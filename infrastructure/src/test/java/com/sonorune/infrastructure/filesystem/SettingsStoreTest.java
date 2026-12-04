@@ -4,6 +4,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
+import com.sonorune.core.domain.model.CardDestination;
+import com.sonorune.core.domain.model.CardSetup;
 import com.sonorune.infrastructure.webscrobbler.receiver.WebhookSettings;
 import com.sonorune.infrastructure.webscrobbler.receiver.WebhookToken;
 import java.io.IOException;
@@ -14,6 +16,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.attribute.PosixFileAttributeView;
 import java.nio.file.attribute.PosixFilePermissions;
+import java.util.Optional;
 import java.util.Properties;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -258,6 +261,67 @@ class SettingsStoreTest {
 
         assertThatThrownBy(() -> unwritable.saveBackgroundSettings(BackgroundSettings.DEFAULTS))
                 .isInstanceOf(UncheckedIOException.class);
+    }
+
+    // --- the GitHub card (ADR 0007) ---
+
+    @Test
+    void theCardIsOffAndUnsetAtFirst() {
+        assertThat(store.loadCardSetup()).isEqualTo(CardSetup.OFF);
+    }
+
+    @Test
+    void savedCardSettingsSurviveARestart() {
+        CardSetup setup =
+                new CardSetup(
+                        true,
+                        Optional.of(
+                                new CardDestination(
+                                        "AllisonG399", "AllisonG399", "assets/card.svg", "main")));
+
+        store.saveCardSetup(setup);
+
+        assertThat(new SettingsStore(file).loadCardSetup()).isEqualTo(setup);
+    }
+
+    @Test
+    void savingCardSettingsKeepsTheOtherSettings() {
+        WebhookSettings webhook = store.loadWebhookSettings();
+        store.saveBackgroundSettings(BackgroundSettings.DEFAULTS.withRunInBackground(true));
+
+        store.saveCardSetup(new CardSetup(true, Optional.of(CardDestination.of("a", "b"))));
+
+        SettingsStore afterRestart = new SettingsStore(file);
+        assertThat(afterRestart.loadWebhookSettings().token().value())
+                .isEqualTo(webhook.token().value());
+        assertThat(afterRestart.loadBackgroundSettings().runInBackground()).isTrue();
+    }
+
+    @Test
+    void forgetsTheRepositoryWhenItIsCleared() throws IOException {
+        store.saveCardSetup(new CardSetup(true, Optional.of(CardDestination.of("a", "b"))));
+
+        store.saveCardSetup(new CardSetup(false, Optional.empty()));
+
+        assertThat(store.loadCardSetup()).isEqualTo(CardSetup.OFF);
+        assertThat(stored().getProperty(SettingsStore.CARD_OWNER_KEY)).isNull();
+    }
+
+    @Test
+    void ignoresAnInvalidRepositoryWrittenByHand() throws IOException {
+        write("card.enabled=true\ncard.owner=../evil\ncard.repository=x\n");
+
+        CardSetup setup = store.loadCardSetup();
+
+        assertThat(setup.enabled()).isTrue();
+        assertThat(setup.destination()).isEmpty();
+    }
+
+    @Test
+    void neverStoresTheToken() throws IOException {
+        store.saveCardSetup(new CardSetup(true, Optional.of(CardDestination.of("a", "b"))));
+
+        assertThat(Files.readString(file)).doesNotContainIgnoringCase("token=github_pat");
     }
 
     // --- helpers ---
