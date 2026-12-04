@@ -6,13 +6,37 @@ A local-first, open-source music listening tracker for desktop, built with Java 
 
 [Web Scrobbler](https://github.com/web-scrobbler/web-scrobbler) (a browser extension) detects what you're playing on YouTube Music and sends webhook events to a small HTTP receiver that Sonorune runs on your own machine (`127.0.0.1` only). Sonorune saves each completed play to a local SQLite database and shows your **five most recently played songs** with album artwork, title, artist, and album.
 
-- **Private:** no accounts, no telemetry, no cloud. Your history never leaves your computer.
+- **Private:** no accounts, no telemetry, no cloud. Your history never leaves your computer, unless you turn on the optional GitHub card.
 - **Local:** everything lives in a SQLite file and an artwork cache on disk.
+- **Reliable:** a play is never lost because the database had a problem; it is kept and saved later. Sonorune can keep recording in the system tray with its window closed.
 - **Open source:** MIT licensed.
 
 ## Status
 
-Sonorune is in early development, and there's no release yet. The backend works end to end: Sonorune receives your plays from Web Scrobbler and saves them, deduplicated and in order, in its local database. Next come album artwork and the Recently Played window. The first release will also include an optional music card for your GitHub profile ([ADR 0007](docs/decisions/0007-github-music-card.md)).
+Sonorune works end to end but has no release yet: run it from source (below). It records your plays, shows what you're listening to and your five most recent plays with their covers, keeps a log, protects your history, and can publish a music card to your GitHub profile. Next is the first release, with installers ([M10](CLAUDE.md#phases--milestones)).
+
+## Show your music on your GitHub profile
+
+Sonorune can keep a music card in your GitHub profile repository up to date: the song you're listening to (or your latest play) and your five most recent plays, in Sonorune's look. It is **off until you turn it on**.
+
+1. **Create a token on GitHub.** In Sonorune, open **Settings → GitHub card → How to create a token** (GitHub's page for a *fine-grained personal access token*) and choose:
+   - **Repository access:** *Only select repositories*, and only your profile repository (the one named like your username)
+   - **Repository permissions → Contents:** *Read and write*; leave everything else at *No access*
+   - **Expiration:** a date you'll remember; when it passes, create a new token the same way
+2. **Save it in Sonorune:** paste it into **Token** and click **Save token**. Sonorune keeps it only in your system's secure storage (Windows Credential Manager, the macOS Keychain, or the Linux Secret Service), never in a file or a log; the window only says whether a token is saved. On Windows, you'll find it in Credential Manager as `Sonorune|GitHub card token`.
+3. **Enter the repository** (owner and name; the path defaults to `assets/currently-listening.svg` and the branch to `main`) and click **Save repository**.
+4. **Open preview** shows the card in your browser without publishing it.
+5. **Turn it on** with *Publish my music card to my GitHub profile*, and click **Publish now** for the first time.
+6. **Show it in your profile README**, if it isn't there already:
+   ```markdown
+   ![What I'm listening to](assets/currently-listening.svg)
+   ```
+
+From then on, Sonorune publishes the card while it runs: at most every 10 minutes, and only when something changed. Each update is one commit, "🎵 Update currently listening". If something goes wrong (an expired token, no access, GitHub unreachable), the Settings section says so in plain words.
+
+**To stop:** untick the checkbox. **To remove the token:** click *Remove token* (or delete the entry in Credential Manager), and revoke it on GitHub under *Settings → Developer settings → Personal access tokens*.
+
+Details: [ADR 0007](docs/decisions/0007-github-music-card.md) (the card), [ADR 0017](docs/decisions/0017-token-storage.md) (the token), [the card's design](docs/integrations/github-card.md).
 
 ## Building from source
 
