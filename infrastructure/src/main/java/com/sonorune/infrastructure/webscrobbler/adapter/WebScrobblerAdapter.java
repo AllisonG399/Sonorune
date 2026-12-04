@@ -46,8 +46,30 @@ public final class WebScrobblerAdapter {
     private static final Logger LOG = LoggerFactory.getLogger(WebScrobblerAdapter.class);
 
     /**
-     * Returns one {@link PlayReport} per play in a {@code scrobble} event: every entry of {@code
-     * data.songs}, or {@code data.song} if there is no list.
+     * Returns the plays in a {@code scrobble} event: every entry of {@code data.songs}, or {@code
+     * data.song} if there is no list. Map each with {@link #toPlayReport} separately, so one bad
+     * song doesn't lose the others.
+     *
+     * @param event a parsed {@code scrobble} event
+     * @return the songs, in the order Web Scrobbler sent them; never empty
+     * @throws InvalidMetadataException if the event has no song
+     */
+    public List<WebScrobblerSong> songsOf(WebScrobblerEvent event) {
+        Objects.requireNonNull(event, "event must not be null");
+        WebScrobblerData data = event.data();
+        if (data != null && data.songs() != null && !data.songs().isEmpty()) {
+            return data.songs();
+        }
+        if (data != null && data.song() != null) {
+            return List.of(data.song());
+        }
+        throw new InvalidMetadataException(event.eventName() + " event has no song");
+    }
+
+    /**
+     * Returns one {@link PlayReport} per play in a {@code scrobble} event (see {@link #songsOf}).
+     * All-or-nothing: if any song is unusable, this throws. The sink uses {@link #songsOf} instead,
+     * so it can keep the good plays.
      *
      * @param event a parsed {@code scrobble} event
      * @return the plays, in the order Web Scrobbler sent them; never empty
@@ -55,17 +77,7 @@ public final class WebScrobblerAdapter {
      *     or start time
      */
     public List<PlayReport> toPlayReports(WebScrobblerEvent event) {
-        Objects.requireNonNull(event, "event must not be null");
-        WebScrobblerData data = event.data();
-        List<WebScrobblerSong> songs = new ArrayList<>();
-        if (data != null && data.songs() != null && !data.songs().isEmpty()) {
-            songs.addAll(data.songs());
-        } else if (data != null && data.song() != null) {
-            songs.add(data.song());
-        }
-        if (songs.isEmpty()) {
-            throw new InvalidMetadataException(event.eventName() + " event has no song");
-        }
+        List<WebScrobblerSong> songs = songsOf(event);
         List<PlayReport> reports = new ArrayList<>(songs.size());
         for (WebScrobblerSong song : songs) {
             reports.add(toPlayReport(song, event.time()));
