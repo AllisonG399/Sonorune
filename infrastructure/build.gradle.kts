@@ -13,4 +13,8 @@ dependencies {
     // The SQLite JDBC driver is only used through java.sql interfaces and found at runtime from
     // the "jdbc:sqlite:" URL, so no code compiles against it: `runtimeOnly` (tests included).
     runtimeOnly(libs.sqlite.jdbc)
+
+    // Parses Web Scrobbler's JSON payloads into records (ADR 0009). Only the webscrobbler.parser
+    // package uses it; core never sees JSON.
+    implementation(libs.jackson.databind)
 }
