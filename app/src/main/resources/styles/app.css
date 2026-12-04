@@ -10,7 +10,7 @@
 /* --- Header: logo mark, Georgia wordmark, thin double rule --- */
 
 .header {
-    -fx-padding: 18 16 0 16; /* lines up with the paper panels */
+    -fx-padding: 12 16 0 16; /* lines up with the paper panels */
     -fx-spacing: 12;
 }
 
@@ -22,7 +22,7 @@
 .wordmark {
     -fx-font-family: "Georgia";
     -fx-font-weight: bold;
-    -fx-font-size: 28px;
+    -fx-font-size: 32px;
     -fx-text-fill: header-text;
 }
 
