@@ -3,8 +3,10 @@ package com.sonorune.infrastructure.webscrobbler.adapter;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.sonorune.core.application.service.ListeningEventProcessor;
+import com.sonorune.core.application.service.PlayRecorder;
 import com.sonorune.core.application.service.PlaybackTracker;
 import com.sonorune.core.domain.model.NowPlaying;
+import com.sonorune.core.domain.model.PlayReport;
 import com.sonorune.core.domain.model.RecentPlay;
 import com.sonorune.infrastructure.database.configuration.DatabaseMigrator;
 import com.sonorune.infrastructure.database.configuration.SqliteConnectionFactory;
@@ -12,6 +14,7 @@ import com.sonorune.infrastructure.database.repository.JdbcAlbumRepository;
 import com.sonorune.infrastructure.database.repository.JdbcArtistRepository;
 import com.sonorune.infrastructure.database.repository.JdbcListeningEventRepository;
 import com.sonorune.infrastructure.database.repository.JdbcTrackRepository;
+import com.sonorune.infrastructure.filesystem.JsonLinesPendingPlayStore;
 import com.sonorune.infrastructure.webscrobbler.parser.WebScrobblerParser;
 import com.sonorune.infrastructure.webscrobbler.receiver.WebhookResult;
 import java.io.IOException;
@@ -109,9 +112,24 @@ class WebScrobblerSinkTest {
     }
 
     @Test
-    void reportsAStorageFailureSoWebScrobblerShowsAnError() throws IOException {
+    void keepsAPlayTheHistoryCantTakeAndRepliesOk() throws IOException {
         // A factory pointing at a directory can never open the database.
-        WebScrobblerSink broken = sinkFor(new SqliteConnectionFactory(tempDir), false);
+        WebScrobblerSink broken =
+                sinkFor(
+                        new SqliteConnectionFactory(tempDir),
+                        false,
+                        tempDir.resolve("pending.jsonl"));
+
+        assertThat(broken.accept(fixture("scrobble.json"))).isEqualTo(WebhookResult.ACCEPTED);
+        assertThat(new JsonLinesPendingPlayStore(tempDir.resolve("pending.jsonl")).findAll())
+                .extracting(PlayReport::trackTitle)
+                .containsExactly("The Monster");
+    }
+
+    @Test
+    void reportsAPlayThatCanNeitherBeSavedNorKeptSoWebScrobblerShowsAnError() throws IOException {
+        // Neither the database nor the pending file (a folder) can be written.
+        WebScrobblerSink broken = sinkFor(new SqliteConnectionFactory(tempDir), false, tempDir);
 
         assertThat(broken.accept(fixture("scrobble.json"))).isEqualTo(WebhookResult.FAILED);
     }
@@ -177,6 +195,11 @@ class WebScrobblerSinkTest {
     // --- helpers ---
 
     private WebScrobblerSink sinkFor(SqliteConnectionFactory database, boolean migrate) {
+        return sinkFor(database, migrate, tempDir.resolve("pending-plays.jsonl"));
+    }
+
+    private WebScrobblerSink sinkFor(
+            SqliteConnectionFactory database, boolean migrate, Path pendingFile) {
         if (migrate) {
             new DatabaseMigrator(database).migrate();
         }
@@ -188,8 +211,10 @@ class WebScrobblerSinkTest {
                         new JdbcAlbumRepository(database),
                         new JdbcTrackRepository(database),
                         events);
+        PlayRecorder recorder =
+                new PlayRecorder(processor, new JsonLinesPendingPlayStore(pendingFile));
         return new WebScrobblerSink(
-                new WebScrobblerParser(), new WebScrobblerAdapter(), processor, playback);
+                new WebScrobblerParser(), new WebScrobblerAdapter(), recorder, playback);
     }
 
     private String currentTitle() {

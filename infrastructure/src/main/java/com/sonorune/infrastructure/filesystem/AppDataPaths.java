@@ -29,6 +29,7 @@ public final class AppDataPaths {
     private static final String DATABASE_FILE_NAME = "sonorune.db";
     private static final String ARTWORK_DIRECTORY_NAME = "artwork";
     private static final String LOG_DIRECTORY_NAME = "logs";
+    private static final String PENDING_PLAYS_FILE_NAME = "pending-plays.jsonl";
 
     private final String osName; // Which OS's rules to use
     private final Map<String, String> environment; // To look up LOCALAPPDATA or XDG_DATA_HOME
@@ -105,6 +106,16 @@ public final class AppDataPaths {
      */
     public Path logDirectory() {
         return dataDirectory().resolve(LOG_DIRECTORY_NAME);
+    }
+
+    /**
+     * Returns the file of plays waiting to be saved to the history, inside the {@link
+     * #dataDirectory() data directory}. It exists only while plays are waiting.
+     *
+     * @return the pending plays file
+     */
+    public Path pendingPlaysFile() {
+        return dataDirectory().resolve(PENDING_PLAYS_FILE_NAME);
     }
 
     private Path windowsDirectory() {
