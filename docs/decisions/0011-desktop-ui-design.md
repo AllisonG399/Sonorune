@@ -9,7 +9,7 @@ M7 builds Sonorune's window: what is playing now, the five most recent plays wit
 
 The maintainer wants the app to feel **unique, clean, and cozy**: warm, a little plant-filled, like reading with music on, with a slight retro feel. It should be as clean as YouTube Music or Last.fm, and it must not look AI-generated or generic. The maintainer picked the colors, and the logo uses them too: a record wrapped in leaves, with one leaf forming the tonearm.
 
-The GitHub music card (ADR 0007) keeps its own layout; the app doesn't copy it. Since 2026-12-04 the card uses this ADR's six colors and the Sonorune logo (ADR 0007, built in M9).
+The GitHub music card (ADR 0007) is, since 2026-12-04, redesigned in this ADR's design language and six colors, with the Sonorune logo (built in M9).
 
 ## Decision
 
@@ -104,7 +104,7 @@ How it got here (2026-12-04): a first dark-brown version with a green panel was 
 
 **The GitHub card**
 
-- The card keeps its layout but takes the app's six colors and shows the Sonorune logo instead of the initials (decided 2026-12-04, ADR 0007; built in M9). User-selectable card styles are a later feature, after the first release.
+- The card is redesigned to look like Sonorune, with the logo instead of the initials (decided 2026-12-04, ADR 0007; built in M9). User-selectable card styles are a later feature, after the first release.
 
 ## Consequences
 

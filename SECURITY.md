@@ -23,8 +23,16 @@ Sonorune is a local-first desktop app. These are the guarantees it aims for, and
 - **Local-only receiver.** The webhook receiver binds to `127.0.0.1` only, never to all interfaces. It limits request size, applies timeouts, and handles malformed JSON safely.
 - **No telemetry.** There are no accounts and no central server, and nothing is sent anywhere unless you explicitly configure it.
 - **Local data.** Listening history is stored in a local SQLite database, and all queries use prepared statements.
-- **Outbound requests.** Artwork downloads use HTTPS with timeouts and a maximum size, and the content is checked to be an image before it's cached.
-- **Credentials.** Any future credentials (for example, a GitHub token for optional features) are kept in the operating system's secure storage, never in plaintext config or logs.
+- **Outbound requests.** Artwork downloads use HTTPS with timeouts and a maximum size, only from allowlisted hosts, and the content is checked to be an image before it's cached. The optional GitHub card talks only to `https://api.github.com`, with timeouts, a cap on what it reads back, and without following redirects.
+- **The GitHub token** (only if you turn on the GitHub card): a fine-grained token limited to one repository with "Contents: read and write". It is kept only in the operating system's secure storage (Windows Credential Manager, macOS Keychain, Linux Secret Service), never in a file, the settings, a log, an error message, or a URL; it is sent only in the `Authorization` header to GitHub. Any program running as your own user can read entries in that storage, so the token's narrow scope and expiry date are what limit the damage if it leaks ([ADR 0017](docs/decisions/0017-token-storage.md)).
+- **Logs.** The log file stays in Sonorune's data folder and is never uploaded. It contains song titles and the data folder's path, never a token ([ADR 0013](docs/decisions/0013-logging.md)). Check it before attaching it to a report.
+
+## If your GitHub token leaks
+
+1. **Revoke it on GitHub:** *Settings → Developer settings → Personal access tokens → Fine-grained tokens*, select the token, and click **Delete** (or **Revoke**). It stops working at once.
+2. **Remove it from Sonorune:** *Settings → GitHub card → Remove token* (or delete `Sonorune|GitHub card token` in Credential Manager).
+3. **Check your profile repository's recent commits** for anything you didn't make. The token could only change files in that one repository.
+4. Create a new token the same way and save it, if you want to keep the card.
 
 ## Out of scope
 
