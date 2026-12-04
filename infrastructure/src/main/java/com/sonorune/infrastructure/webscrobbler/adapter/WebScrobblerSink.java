@@ -1,6 +1,7 @@
 package com.sonorune.infrastructure.webscrobbler.adapter;
 
-import com.sonorune.core.application.service.ListeningEventProcessor;
+import com.sonorune.core.application.service.PlayOutcome;
+import com.sonorune.core.application.service.PlayRecorder;
 import com.sonorune.core.application.service.PlaybackTracker;
 import com.sonorune.core.domain.exception.InvalidMetadataException;
 import com.sonorune.core.domain.model.PlayReport;
@@ -28,8 +29,10 @@ import org.slf4j.LoggerFactory;
  *   <tr><td>{@code scrobble}</td><td>each play saved (or found to be a duplicate)</td><td>200</td></tr>
  *   <tr><td>{@code scrobble}, a play has unusable metadata</td><td>that play logged and
  *       skipped; the others are still saved</td><td>200</td></tr>
- *   <tr><td>{@code scrobble}, saving failed</td><td>logged; the other plays are still
- *       tried</td><td>500</td></tr>
+ *   <tr><td>{@code scrobble}, saving to the history failed</td><td>the play is kept as a
+ *       pending play and saved later (M8); the others are still tried</td><td>200</td></tr>
+ *   <tr><td>{@code scrobble}, the play couldn't even be kept</td><td>logged; the other plays are
+ *       still tried</td><td>500</td></tr>
  *   <tr><td>{@code nowplaying}, {@code paused}, {@code resumedplaying}</td><td>playback state
  *       updated in memory</td><td>200</td></tr>
  *   <tr><td>{@code loved}, anything else</td><td>ignored</td><td>200</td></tr>
@@ -44,7 +47,7 @@ public final class WebScrobblerSink implements WebhookSink {
 
     private final WebScrobblerParser parser;
     private final WebScrobblerAdapter adapter;
-    private final ListeningEventProcessor processor;
+    private final PlayRecorder recorder;
     private final PlaybackTracker playback;
 
     /**
@@ -52,18 +55,18 @@ public final class WebScrobblerSink implements WebhookSink {
      *
      * @param parser reads webhook bodies
      * @param adapter turns songs into plays
-     * @param processor saves plays
+     * @param recorder saves plays, or keeps them for later if the history can't be written
      * @param playback remembers what is playing now
      * @throws NullPointerException if any argument is null
      */
     public WebScrobblerSink(
             WebScrobblerParser parser,
             WebScrobblerAdapter adapter,
-            ListeningEventProcessor processor,
+            PlayRecorder recorder,
             PlaybackTracker playback) {
         this.parser = Objects.requireNonNull(parser, "parser must not be null");
         this.adapter = Objects.requireNonNull(adapter, "adapter must not be null");
-        this.processor = Objects.requireNonNull(processor, "processor must not be null");
+        this.recorder = Objects.requireNonNull(recorder, "recorder must not be null");
         this.playback = Objects.requireNonNull(playback, "playback must not be null");
     }
 
@@ -99,12 +102,16 @@ public final class WebScrobblerSink implements WebhookSink {
         boolean storageFailed = false;
         for (WebScrobblerSong song : songs) {
             try {
-                processor.process(adapter.toPlayReport(song, event.time()));
+                PlayOutcome outcome = recorder.record(adapter.toPlayReport(song, event.time()));
+                if (outcome == PlayOutcome.PENDING) {
+                    // Kept safely and saved later: for Web Scrobbler, that's a success.
+                    LOG.info("Kept a play to save later");
+                }
             } catch (InvalidMetadataException e) {
                 // Retrying can't fix missing metadata, so this isn't an error for Web Scrobbler.
                 LOG.warn("Skipped a play with unusable metadata: {}", e.getMessage());
             } catch (RepositoryException e) {
-                LOG.error("Could not save a play; Web Scrobbler will report an error", e);
+                LOG.error("Could neither save nor keep a play; it is lost", e);
                 storageFailed = true;
             }
         }

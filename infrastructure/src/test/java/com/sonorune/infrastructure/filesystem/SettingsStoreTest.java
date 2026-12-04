@@ -251,6 +251,15 @@ class SettingsStoreTest {
                 .isInstanceOf(NullPointerException.class);
     }
 
+    @Test
+    void reportsASettingsFileThatCantBeWritten() throws IOException {
+        Path blocker = Files.writeString(tempDir.resolve("blocker"), "a file, not a folder");
+        SettingsStore unwritable = new SettingsStore(blocker.resolve("sonorune.properties"));
+
+        assertThatThrownBy(() -> unwritable.saveBackgroundSettings(BackgroundSettings.DEFAULTS))
+                .isInstanceOf(UncheckedIOException.class);
+    }
+
     // --- helpers ---
 
     private void write(String content) throws IOException {

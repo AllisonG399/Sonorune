@@ -4,12 +4,17 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.sonorune.core.domain.model.ArtworkImage;
+import com.sonorune.core.domain.model.PlayReport;
 import com.sonorune.core.domain.model.RecentPlay;
+import com.sonorune.core.ports.RepositoryException;
 import com.sonorune.infrastructure.artwork.cache.FileArtworkCache;
+import com.sonorune.infrastructure.database.configuration.DatabaseStatus;
+import com.sonorune.infrastructure.database.configuration.DatabaseStatus.State;
 import com.sonorune.infrastructure.database.configuration.SqliteConnectionFactory;
 import com.sonorune.infrastructure.database.repository.JdbcListeningEventRepository;
 import com.sonorune.infrastructure.filesystem.AppDataPaths;
 import com.sonorune.infrastructure.filesystem.BackgroundSettings;
+import com.sonorune.infrastructure.filesystem.JsonLinesPendingPlayStore;
 import com.sonorune.infrastructure.filesystem.SettingsStore;
 import java.io.IOException;
 import java.net.BindException;
@@ -22,8 +27,10 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Clock;
+import java.time.Instant;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.concurrent.CopyOnWriteArrayList;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -139,6 +146,111 @@ class AppServicesTest {
     }
 
     @Test
+    void savesPlaysThatWereKeptWaitingDuringAnEarlierRun() throws Exception {
+        PlayReport waiting =
+                new PlayReport(
+                        "Kept for later",
+                        "Someone",
+                        Optional.empty(),
+                        Optional.empty(),
+                        Optional.empty(),
+                        Optional.empty(),
+                        Instant.ofEpochSecond(1_796_317_758L),
+                        Optional.empty());
+        JsonLinesPendingPlayStore.inDataDirectoryOf(paths).add(waiting);
+
+        try (AppServices services = new AppServices(paths)) {
+            services.start();
+
+            assertThat(services.recentPlays().execute())
+                    .extracting(RecentPlay::trackTitle)
+                    .containsExactly("Kept for later");
+            assertThat(paths.pendingPlaysFile()).doesNotExist();
+        }
+    }
+
+    @Test
+    void keepsReceivingPlaysWhenTheHistoryIsDamaged() throws Exception {
+        Files.writeString(paths.databaseFile(), "not a database", StandardCharsets.UTF_8);
+        List<DatabaseStatus> told = new CopyOnWriteArrayList<>();
+
+        try (AppServices services = new AppServices(paths)) {
+            services.addDatabaseStatusListener(told::add);
+            URI url = services.start(); // doesn't fail: the receiver runs
+
+            assertThat(told).extracting(DatabaseStatus::state).containsExactly(State.DAMAGED);
+            assertThat(post(url, SCROBBLE)).isEqualTo(200);
+            assertThat(JsonLinesPendingPlayStore.inDataDirectoryOf(paths).findAll())
+                    .extracting(PlayReport::trackTitle)
+                    .containsExactly("Tempo");
+            assertThatThrownBy(() -> services.recentPlays().execute())
+                    .isInstanceOf(RepositoryException.class); // the history stays closed
+            assertThat(Files.readString(paths.databaseFile())).isEqualTo("not a database");
+        }
+    }
+
+    @Test
+    void recoversOnceTheHistoryIsFixedAndSavesTheWaitingPlays() throws Exception {
+        Files.writeString(paths.databaseFile(), "not a database", StandardCharsets.UTF_8);
+        List<DatabaseStatus> told = new CopyOnWriteArrayList<>();
+
+        try (AppServices services = new AppServices(paths)) {
+            services.addDatabaseStatusListener(told::add);
+            URI url = services.start();
+            post(url, SCROBBLE);
+
+            Files.delete(paths.databaseFile()); // the user moved the damaged file away
+            services.retryNow(); // what the 5-minute schedule does
+
+            assertThat(told)
+                    .extracting(DatabaseStatus::state)
+                    .containsExactly(State.DAMAGED, State.READY);
+            assertThat(services.recentPlays().execute())
+                    .extracting(RecentPlay::trackTitle)
+                    .containsExactly("Tempo");
+            assertThat(paths.pendingPlaysFile()).doesNotExist();
+        }
+    }
+
+    @Test
+    void explainsAHistoryProblemInPlainWords() {
+        assertThat(AppServices.describeDatabaseProblem(DatabaseStatus.READY)).isEmpty();
+        assertThat(AppServices.describeDatabaseProblem(new DatabaseStatus(State.DAMAGED, "x")))
+                .get(org.assertj.core.api.InstanceOfAssertFactories.STRING)
+                .contains("damaged")
+                .contains("kept safe")
+                .contains("backups");
+        assertThat(AppServices.describeDatabaseProblem(new DatabaseStatus(State.UNAVAILABLE, "x")))
+                .get(org.assertj.core.api.InstanceOfAssertFactories.STRING)
+                .contains("kept safe")
+                .contains("automatically");
+    }
+
+    @Test
+    void aFailingDatabaseListenerDoesNotStopStartup() throws Exception {
+        try (AppServices services = new AppServices(paths)) {
+            services.addDatabaseStatusListener(
+                    status -> {
+                        throw new IllegalStateException("broken listener");
+                    });
+
+            URI url = services.start();
+
+            assertThat(post(url, SCROBBLE)).isEqualTo(200);
+        }
+    }
+
+    @Test
+    void refusesDatabaseListenersAfterStart() throws Exception {
+        try (AppServices services = new AppServices(paths)) {
+            services.start();
+
+            assertThatThrownBy(() -> services.addDatabaseStatusListener(status -> {}))
+                    .isInstanceOf(IllegalStateException.class);
+        }
+    }
+
+    @Test
     void closeStopsTheReceiver() throws Exception {
         URI url;
         try (AppServices services = new AppServices(paths)) {
@@ -185,10 +297,10 @@ class AppServicesTest {
     @Test
     void explainsAPortInUseWithoutRevealingTheToken() {
         assertThat(AppServices.describeStartupFailure(new BindException("Address already in use")))
-                .contains("already in use")
+                .contains("another program")
                 .contains("webhook.port");
         assertThat(AppServices.describeStartupFailure(new IllegalStateException("x")))
-                .contains("see the log");
+                .contains("Open log folder");
     }
 
     private static final String SCROBBLE =

@@ -16,7 +16,7 @@ M4 also needs two things that weren't decided yet: where Sonorune keeps its own 
 
 **When to reply**
 
-- **`scrobble`:** the receiver parses the payload and saves the play to SQLite, then replies. If the save succeeds or the play is a duplicate, it replies **200**. If saving fails (`RepositoryException`), it replies **500**, so Web Scrobbler shows an error instead of silently losing the play.
+- **`scrobble`:** the receiver parses the payload and saves the play to SQLite, then replies. If the save succeeds or the play is a duplicate, it replies **200**. If saving fails (`RepositoryException`), it replies **500**, so Web Scrobbler shows an error instead of silently losing the play. *Changed in M8 by [ADR 0015](0015-pending-plays.md): a play the history can't take is kept as a pending play and saved later, and the reply is 200; 500 remains only for a play that can't even be kept.*
 - **A scrobble with unusable metadata** (`InvalidMetadataException`, such as a blank title) is logged and replied to with **200**. Retrying can't fix it, and an error in the browser would only confuse the user.
 - **`nowplaying`, `paused`, `resumedplaying`:** these update the in-memory playback state and reply **200** immediately.
 - **`loved` and unknown events:** **200**, ignored.

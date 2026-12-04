@@ -1,5 +1,6 @@
 package com.sonorune.core.application.service;
 
+import com.sonorune.core.domain.exception.InvalidMetadataException;
 import com.sonorune.core.domain.model.Album;
 import com.sonorune.core.domain.model.AlbumId;
 import com.sonorune.core.domain.model.Artist;
@@ -38,9 +39,13 @@ final class InMemoryRepositories {
 
     static final class FakeArtists implements ArtistRepository {
         final Map<NameKey, Artist> byKey = new LinkedHashMap<>();
+        String rejectedName; // a name this fake refuses, as a broken repository might
 
         @Override
         public Artist findOrCreate(String name) {
+            if (name.equals(rejectedName)) {
+                throw new InvalidMetadataException("rejected artist name (simulated)");
+            }
             return byKey.computeIfAbsent(
                     NameKey.of(name), key -> new Artist(ArtistId.of(byKey.size() + 1L), name));
         }
@@ -92,10 +97,15 @@ final class InMemoryRepositories {
     static final class FakeEvents implements ListeningEventRepository {
         final List<SavedPlay> saved = new ArrayList<>();
         boolean failNextSave;
+        boolean failAllSaves; // the history stays unavailable until set back to false
+        int failOnceThisManyAreSaved = -1; // -1: never; otherwise fail from then on
 
         @Override
         public boolean saveIfAbsent(TrackId trackId, Instant playedAt, Optional<String> source) {
-            if (failNextSave) {
+            if (failNextSave
+                    || failAllSaves
+                    || (failOnceThisManyAreSaved >= 0
+                            && saved.size() >= failOnceThisManyAreSaved)) {
                 failNextSave = false;
                 throw new RepositoryException("disk full (simulated)");
             }

@@ -25,13 +25,22 @@ When Sonorune runs, it stores its data in a per-user folder (`AppDataPaths`):
 | macOS | `~/Library/Application Support/Sonorune` |
 | Linux | `$XDG_DATA_HOME/sonorune`, or `~/.local/share/sonorune` |
 
-The database is `sonorune.db` in that folder, album covers are cached in `artwork/` (one file per artwork URL, named by its SHA-256; safe to delete, [ADR 0010](../decisions/0010-artwork-download-and-cache.md)), and settings (such as the webhook token) are in `sonorune.properties` ([ADR 0008](../decisions/0008-webhook-receiver-behaviour.md)). Every database connection enables foreign keys and sets `busy_timeout = 5000`, so a second writer waits up to 5 seconds instead of failing with "database is locked". Flyway applies the migrations in `infrastructure/src/main/resources/db/migration` on start. Never edit a migration that has been applied; add a new `V2__...sql` instead. Flyway rejects changed checksums and misnamed files.
+The database is `sonorune.db` in that folder, album covers are cached in `artwork/` (one file per artwork URL, named by its SHA-256; safe to delete, [ADR 0010](../decisions/0010-artwork-download-and-cache.md)), plays that couldn't be saved yet wait in `pending-plays.jsonl` until they are retried ([ADR 0015](../decisions/0015-pending-plays.md); the file exists only while plays are waiting), and settings (such as the webhook token) are in `sonorune.properties` ([ADR 0008](../decisions/0008-webhook-receiver-behaviour.md)). Every database connection enables foreign keys and sets `busy_timeout = 5000`, so a second writer waits up to 5 seconds instead of failing with "database is locked". On start, `DatabaseSetup` runs SQLite's `quick_check`, copies the history to `backups/` before any schema upgrade (newest 3 kept), and then Flyway applies the migrations in `infrastructure/src/main/resources/db/migration` ([ADR 0016](../decisions/0016-database-health.md)). If the history is damaged or can't be opened, Sonorune still receives plays (they wait in `pending-plays.jsonl`) and the window explains the problem; a damaged history is never written to. Never edit a migration that has been applied; add a new `V2__...sql` instead. Flyway rejects changed checksums and misnamed files.
 
 ## Running the app
 
-`./gradlew :app:run` opens the window and, in the background, loads the settings, migrates the database, and starts the webhook receiver. Logs go to the console (`app/src/main/resources/logback.xml`). The webhook URL with its token is shown only in the window, never in the log. If port 47321 is taken (for example, Sonorune is already running), the window says so; change `webhook.port` in `sonorune.properties` if needed.
+`./gradlew :app:run` opens the window and, in the background, loads the settings, migrates the database, and starts the webhook receiver. Logs go to the console and to `logs/sonorune.log` in the data folder, rotated and capped at about 5 MB (`app/src/main/resources/logback.xml`, [ADR 0013](../decisions/0013-logging.md)); in the app, Settings → Open log folder opens it. Tests log to the console only (`app/src/test/resources/logback-test.xml`). The webhook URL with its token is shown only in the window, never in the log. Only one Sonorune runs per data folder ([ADR 0014](../decisions/0014-single-instance.md)): if one is already running, `./gradlew :app:run` just brings it to the front and exits. To run a development copy next to your everyday Sonorune, give it its own data folder and port, for example in PowerShell:
 
-To check what Sonorune receives, read the console:
+```powershell
+$env:LOCALAPPDATA = "$env:TEMP\sonorune-dev"     # a separate data folder (Windows)
+New-Item -ItemType Directory -Force "$env:LOCALAPPDATA\Sonorune" | Out-Null
+Set-Content "$env:LOCALAPPDATA\Sonorune\sonorune.properties" "webhook.port=47399"
+./gradlew :app:run
+```
+
+On macOS and Linux, set `XDG_DATA_HOME` (Linux) or run under another user account instead. If port 47321 is taken by another program, the window says so; change `webhook.port` in `sonorune.properties`.
+
+To check what Sonorune receives, read the console or the log file:
 
 - `Received a '<event>' webhook`: one line per event from Web Scrobbler (`nowplaying`, `paused`, `resumedplaying`, `scrobble`).
 - `Saved a play of "<title>" by <artist>`, or `Ignored a duplicate of the play …`, for each scrobbled play.
@@ -44,6 +53,9 @@ If a song you played past its halfway point produced no `Received a 'scrobble' w
 - **Unit tests** (`core`) need nothing external.
 - **View models** (`app`) are tested as plain Java: JavaFX properties work without starting JavaFX or opening a window.
 - **Integration tests** (`infrastructure`, and `AppServices` in `app`) use free ports for HTTP and run against real SQLite files in a JUnit `@TempDir`, which is created fresh for each test and deleted afterwards. They never touch your real Sonorune data. `TestDatabase.migratedIn(dir)` gives a repository test a migrated, empty database.
+- **Failure paths are tested, not just the happy path:** a damaged or locked database, files that can't be written, a failed backup blocking an upgrade, plays that can't be saved, malformed or incomplete webhooks. Tests break things on purpose with temporary files and folders (for example, a folder where a file should be).
+- **Not unit-tested, on purpose:** JavaFX views and controllers, the AWT tray icon, and the startup wiring in `SonoruneApplication` and `Launcher`. Their logic lives in the view models and services, which are tested; they themselves need a real window. That is why `app` shows about 43% line coverage while `core` and `infrastructure` are above 90%. Also untested: situations this platform can't produce (SHA-256 missing, atomic moves unsupported, POSIX permissions on Windows), thread-interrupt handlers, and slow timeouts that would slow every build.
+- **Checking the window for real:** run a separate copy with its own data folder and port (see "Running the app" above), so your real history is never touched. Send it a real captured payload from `infrastructure/src/test/resources/webscrobbler/`, for example in PowerShell: `Invoke-WebRequest -Method Post -Uri <webhook URL from the window> -ContentType application/json -InFile infrastructure/src/test/resources/webscrobbler/scrobble.json`.
 
 ## Reports
 

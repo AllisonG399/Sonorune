@@ -48,5 +48,8 @@ body:
     id: logs
     attributes:
       label: Relevant log output
-      description: Remove anything personal before pasting.
+      description: >-
+        In Sonorune, open Settings → Open log folder and copy the relevant lines from
+        sonorune.log. Check them first: the log lists songs you played and your data folder path
+        (which contains your user name). Remove anything personal before pasting.
       render: text
