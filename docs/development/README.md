@@ -29,9 +29,9 @@ The database is `sonorune.db` in that folder, album covers are cached in `artwor
 
 ## Running the app
 
-`./gradlew :app:run` opens the window and, in the background, loads the settings, migrates the database, and starts the webhook receiver. Logs go to the console (`app/src/main/resources/logback.xml`). The webhook URL with its token is shown only in the window, never in the log. If port 47321 is taken (for example, Sonorune is already running), the window says so; change `webhook.port` in `sonorune.properties` if needed.
+`./gradlew :app:run` opens the window and, in the background, loads the settings, migrates the database, and starts the webhook receiver. Logs go to the console and to `logs/sonorune.log` in the data folder, rotated and capped at about 5 MB (`app/src/main/resources/logback.xml`, [ADR 0013](../decisions/0013-logging.md)); in the app, Settings → Open log folder opens it. Tests log to the console only (`app/src/test/resources/logback-test.xml`). The webhook URL with its token is shown only in the window, never in the log. If port 47321 is taken (for example, Sonorune is already running), the window says so; change `webhook.port` in `sonorune.properties` if needed.
 
-To check what Sonorune receives, read the console:
+To check what Sonorune receives, read the console or the log file:
 
 - `Received a '<event>' webhook`: one line per event from Web Scrobbler (`nowplaying`, `paused`, `resumedplaying`, `scrobble`).
 - `Saved a play of "<title>" by <artist>`, or `Ignored a duplicate of the play …`, for each scrobbled play.

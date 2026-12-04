@@ -31,7 +31,7 @@ Guidance for Claude Code when working in this repository.
 | HTTP out | `java.net.http.HttpClient` |
 | HTTP in | JDK lightweight HTTP server (`com.sun.net.httpserver`) |
 | JSON | Jackson **3** (`tools.jackson.*`, unchecked exceptions), `infrastructure` only; typed DTO records, unknown fields ignored ([ADR 0009](docs/decisions/0009-json-parsing-with-jackson-3.md)) |
-| Logging | SLF4J + Logback |
+| Logging | SLF4J + Logback: a rotating file in `logs/` in the data folder (1 MB per file, 14 days, 5 MB total) plus the console ([ADR 0013](docs/decisions/0013-logging.md)) |
 | Tests | JUnit Jupiter (JUnit 6 platform), Mockito (attached as a javaagent), AssertJ, JaCoCo |
 | Quality | Spotless with google-java-format **AOSP style (4-space indent)**, pinned to 1.28.0 (newer versions fail in Spotless). SpotBugs on main code only; any finding fails the build. Suppressions go in `config/spotbugs/exclude.xml` with a reason |
 | CI | GitHub Actions (`.github/workflows/ci.yml`: spotlessCheck + build on JDK 21), Dependabot weekly (targets `develop`) |
@@ -175,7 +175,7 @@ Confirm these with the user and record each one as an ADR. Don't assume an answe
 - GitHub music card: **decided 2026-12-03 to include it in the first release** (it shows the last 5 plays on the user's GitHub profile). **Decided 2026-12-04:** keep its layout, but use the app's six colors and show the Sonorune logo instead of the "AG" initials (ADR 0007); the exact color mapping is agreed with a preview in M9. Design agreed in [ADR 0007](docs/decisions/0007-github-music-card.md) (Proposed): render the existing SVG design in Java, push to the profile repo via the GitHub API at most every 10 minutes and only when changed, token in OS secure storage, off by default.
 - JPMS / `module-info.java` for jpackage (revisit in Phase 8)
 
-Settled (see `docs/decisions/`): the three-module layout and Kotlin DSL (0001), Java 21 + JavaFX 21 LTS (0002), SQLite + JDBC + Flyway (0003), the MIT license (0004), Web Scrobbler webhook delivery and auth (0005), the domain model, identity rules and database schema (0006), webhook receiver behaviour and settings (0008), JSON parsing with Jackson 3 (0009), artwork download and caching (0010), the desktop UI design (0011), and running in the background as an opt-in setting with a tray icon, start at login later (0012). Proposed: the GitHub music card (0007).
+Settled (see `docs/decisions/`): the three-module layout and Kotlin DSL (0001), Java 21 + JavaFX 21 LTS (0002), SQLite + JDBC + Flyway (0003), the MIT license (0004), Web Scrobbler webhook delivery and auth (0005), the domain model, identity rules and database schema (0006), webhook receiver behaviour and settings (0008), JSON parsing with Jackson 3 (0009), artwork download and caching (0010), the desktop UI design (0011), running in the background as an opt-in setting with a tray icon, start at login later (0012), and log files in the data folder (0013). Proposed: the GitHub music card (0007).
 
 ## Third-Party Rights
 

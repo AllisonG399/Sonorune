@@ -47,7 +47,7 @@ public final class RecentlyPlayedViewModel {
                     + " through.";
     static final String ERROR_MESSAGE =
             "Couldn't read your listening history. Try restarting Sonorune; if it keeps"
-                    + " happening, the log has details.";
+                    + " happening, Settings → Open log folder has the details.";
 
     private final GetRecentPlays getRecentPlays;
     private final Function<URI, Optional<Path>> coverLookup;

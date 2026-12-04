@@ -25,6 +25,7 @@ import com.sonorune.infrastructure.webscrobbler.receiver.WebhookSettings;
 import java.io.IOException;
 import java.net.BindException;
 import java.net.URI;
+import java.nio.file.Path;
 import java.time.Clock;
 import java.util.List;
 import java.util.Objects;
@@ -128,6 +129,15 @@ public final class AppServices implements AutoCloseable {
     }
 
     /**
+     * Returns the folder with Sonorune's log files (ADR 0013).
+     *
+     * @return the log folder; it may not exist yet
+     */
+    public Path logDirectory() {
+        return paths.logDirectory();
+    }
+
+    /**
      * Reads the background settings (ADR 0012). Reads a file: never call it on the JavaFX
      * Application Thread.
      *
@@ -224,6 +234,6 @@ public final class AppServices implements AutoCloseable {
                     + " sonorune.properties and restart.";
         }
         return "Sonorune couldn't start the Web Scrobbler receiver. Plays won't be recorded until"
-                + " this is fixed; see the log for details.";
+                + " this is fixed. Settings → Open log folder has the details.";
     }
 }

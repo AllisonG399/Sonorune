@@ -10,6 +10,7 @@ import com.sonorune.app.ui.common.HeaderController;
 import com.sonorune.app.ui.common.ImageLoading;
 import com.sonorune.app.ui.common.Logo;
 import com.sonorune.app.ui.common.RefreshOnNewPlay;
+import com.sonorune.app.ui.logs.LogFolderController;
 import com.sonorune.app.ui.recentlyplayed.NowPlayingController;
 import com.sonorune.app.ui.recentlyplayed.NowPlayingViewModel;
 import com.sonorune.app.ui.recentlyplayed.RecentlyPlayedController;
@@ -21,6 +22,8 @@ import com.sonorune.infrastructure.filesystem.BackgroundSettings;
 import java.io.IOException;
 import java.net.URI;
 import java.net.URL;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.time.Clock;
 import java.util.Objects;
 import java.util.concurrent.ExecutorService;
@@ -95,6 +98,11 @@ public final class SonoruneApplication extends Application {
 
     @Override
     public void start(Stage stage) throws IOException {
+        LOG.info(
+                "Sonorune starting (Java {}, {} {})",
+                System.getProperty("java.version"),
+                System.getProperty("os.name"),
+                System.getProperty("os.version"));
         window = stage;
         Platform.setImplicitExit(false); // hiding the window to the tray must not quit
         FXMLLoader loader = new FXMLLoader(resource("/fxml/main-view.fxml"));
@@ -204,6 +212,19 @@ public final class SonoruneApplication extends Application {
         Platform.exit();
     }
 
+    /** Opens the log folder in the system's file manager, creating it first if needed. */
+    private void openLogFolder() {
+        Path logs = services.logDirectory();
+        BackgroundRunner.deliveringToFxThread(settingsWorker)
+                .run(
+                        "Opening the log folder",
+                        () -> Files.createDirectories(logs).toUri().toString(),
+                        getHostServices()::showDocument,
+                        failure -> {
+                            // Already logged; nothing else to show.
+                        });
+    }
+
     private void updateTray() {
         if (background.isRunningInBackground()) {
             tray.show();
@@ -274,6 +295,9 @@ public final class SonoruneApplication extends Application {
         }
         if (type == BackgroundController.class) {
             return new BackgroundController(background);
+        }
+        if (type == LogFolderController.class) {
+            return new LogFolderController(this::openLogFolder);
         }
         throw new IllegalArgumentException("No controller registered for " + type.getName());
     }
