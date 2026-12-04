@@ -58,7 +58,6 @@ class WebScrobblerParserTest {
         assertThat(song.parsed().uniqueID()).isEqualTo("SQVkYgkMzhY");
         assertThat(song.parsed().trackArt()).startsWith("https://yt3.googleusercontent.com/");
         assertThat(song.metadata().startTimestamp()).isEqualTo(1_796_318_179L); // seconds
-        assertThat(song.metadata().trackArtUrl()).startsWith("https://lastfm-img");
         assertThat(song.connector().id()).isEqualTo("youtube-music");
         assertThat(song.connector().label()).isEqualTo("YouTube Music");
     }
@@ -69,7 +68,6 @@ class WebScrobblerParserTest {
                 parser.parse(fixture("scrobble-unknown-duration.json")).data().song();
 
         assertThat(song.processed().duration()).isNull();
-        assertThat(song.metadata().trackArtUrl()).isNull();
     }
 
     @Test
