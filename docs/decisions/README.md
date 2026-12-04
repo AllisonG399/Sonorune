@@ -13,3 +13,4 @@ Each significant decision is recorded as `NNNN-short-title.md` with these sectio
 | [0007](0007-github-music-card.md) | GitHub music card | Proposed |
 | [0008](0008-webhook-receiver-behaviour.md) | Webhook receiver behaviour, settings, and showing the webhook URL | Accepted |
 | [0009](0009-json-parsing-with-jackson-3.md) | Parsing Web Scrobbler JSON with Jackson 3 | Accepted |
+| [0010](0010-artwork-download-and-cache.md) | Downloading and caching album artwork | Accepted |

@@ -8,12 +8,14 @@ Guidance for Claude Code when working in this repository.
 
 > Naming: early planning docs call the project "SoundLog". The project name is **Sonorune**. Use `Sonorune` in code, docs, and UI, and use `com.sonorune` as the base package.
 
+**Sonorune replaces Last.fm.** It never contacts Last.fm: no account, no API calls, no Last.fm artwork (Web Scrobbler's `metadata.trackArtUrl` is ignored).
+
 **MVP north star:** A reliable, private, locally stored record of the five most recently played songs, with album artwork, song titles, and artist information. Don't add features that compromise this.
 
 ## Current Status
 
 - Phase 1 (Project Foundation, M1) is complete: Gradle multi-module build, package layout, the JavaFX entry point and window, Spotless, SpotBugs, JaCoCo, CI, Dependabot, the [architecture overview](docs/architecture/overview.md), ADRs 0001–0004, and the community files.
-- The Web Scrobbler localhost spike is done: delivery to `127.0.0.1` works and the auth mechanism is decided ([ADR 0005](docs/decisions/0005-webscrobbler-webhook-delivery-and-auth.md), [integration guide](docs/integrations/web-scrobbler.md)). M2 (domain models, repository ports, and the schema in [ADR 0006](docs/decisions/0006-domain-model-and-schema.md)) is merged. M3 (SQLite persistence: the `V1` migration, `AppDataPaths`, `SqliteConnectionFactory`, `DatabaseMigrator`, and JDBC repositories for all four ports) is merged. M4 (the webhook receiver per [ADR 0008](docs/decisions/0008-webhook-receiver-behaviour.md), wired into the app with the URL section in `ui.webhook`) is merged. M5 (event processing: Jackson 3 parsing per ADR 0009, `WebScrobblerAdapter`, `ListeningEventProcessor`, `PlaybackTracker`, `PlayListener`, and `WebScrobblerSink`, wired in `AppServices`) is complete on `feat/event-processing`, verified end to end with real plays. The backend works: plays are received, deduplicated, and saved. Next: M6, `feat/artwork`.
+- The Web Scrobbler localhost spike is done: delivery to `127.0.0.1` works and the auth mechanism is decided ([ADR 0005](docs/decisions/0005-webscrobbler-webhook-delivery-and-auth.md), [integration guide](docs/integrations/web-scrobbler.md)). M2 (domain models, repository ports, and the schema in [ADR 0006](docs/decisions/0006-domain-model-and-schema.md)) is merged. M3 (SQLite persistence: the `V1` migration, `AppDataPaths`, `SqliteConnectionFactory`, `DatabaseMigrator`, and JDBC repositories for all four ports) is merged. M4 (the webhook receiver per [ADR 0008](docs/decisions/0008-webhook-receiver-behaviour.md), wired into the app with the URL section in `ui.webhook`) is merged. M5 (event processing: Jackson 3 parsing per ADR 0009, `WebScrobblerAdapter`, `ListeningEventProcessor`, `PlaybackTracker`, `PlayListener`, and `WebScrobblerSink`, wired in `AppServices`) is merged, verified end to end with real plays. The backend works: plays are received, deduplicated, and saved. M6 (artwork per [ADR 0010](docs/decisions/0010-artwork-download-and-cache.md): `HttpArtworkProvider` with an allowlist and limits, `FileArtworkCache`, and `ArtworkService` as a `PlayListener`, exposed as `AppServices.artwork()`) is complete on `feat/artwork`, verified with a real play: a complete 544×544 JPEG was cached once for three plays. Covers of plays saved before M6 are fetched when the UI asks for them (M7). Next: M7, `feat/recently-played-ui`.
 - Work through phases and milestones in order. Finish and validate each milestone before starting unrelated features.
 
 ## Tech Stack
@@ -102,7 +104,7 @@ Web Scrobbler → `POST http://127.0.0.1:<port>/webhook/webscrobbler/<token>` �
 
 - Bind the receiver to `127.0.0.1` only, never `0.0.0.0`. Enforce a request size limit and timeouts, handle malformed JSON safely, and authenticate requests as described in ADR 0005 (64 KiB body limit).
 - Use prepared statements only. Never build SQL by string concatenation. Enable SQLite foreign keys (`PRAGMA foreign_keys = ON`).
-- Use HTTPS for outbound calls. Set timeouts and a maximum download size. Check that downloaded artwork really is an image, and don't trust arbitrary remote URLs.
+- Use HTTPS for outbound calls. Set timeouts and a maximum download size. Check that downloaded artwork really is an image, and don't trust arbitrary remote URLs. For artwork ([ADR 0010](docs/decisions/0010-artwork-download-and-cache.md)): only allowlisted hosts (`*.googleusercontent.com`, `*.ytimg.com`; never Last.fm); 5 s connect and 10 s total timeouts; at most 5 MiB; JPEG or PNG only, checked by magic bytes; downloaded on a background thread after the play is saved; every cover kept in `artwork/` (SHA-256 file names).
 - Store credentials (future GitHub token) in OS secure storage only. Never put them in plaintext config or `java.util.prefs`, and never write them to logs or exception messages.
 - Privacy: no telemetry, no accounts, no central server. Never publish anything without the user explicitly configuring it.
 - Never commit secrets, local `.db` files, cached artwork, or build output.
@@ -139,6 +141,7 @@ Always use the wrapper. On Windows, `gradlew.bat` works from PowerShell and `./g
 - `develop` is the integration branch; `main` is release-only. Never commit to, merge into, or open PRs against `main`.
 - Branch from `develop` with focused feature branches (for example `feat/...`, `chore/...`, `fix/...`, `docs/...`) and open PRs against `develop`. The maintainer merges; don't merge PRs yourself.
 - Write meaningful commit messages, one logical change per commit.
+- **Commit in dependency order: every commit must build and pass `./gradlew build` on its own.** A commit may use classes added in an earlier commit, never ones added in a later one. When suggesting commits, number them in the order they must be made. (In PR #7, the app wiring was committed before the class it used, so that commit didn't compile and CI's push run failed while the PR run passed.)
 - Record architectural decisions as ADRs in `docs/decisions/`.
 - Keep docs in sync with the implementation.
 
@@ -162,7 +165,7 @@ Confirm these with the user and record each one as an ADR. Don't assume an answe
 - GitHub music card: **decided 2026-12-03 to include it in the first release** (it shows the last 5 plays on the user's GitHub profile). Design agreed in [ADR 0007](docs/decisions/0007-github-music-card.md) (Proposed): render the existing SVG design in Java, push to the profile repo via the GitHub API at most every 10 minutes and only when changed, token in OS secure storage, off by default.
 - JPMS / `module-info.java` for jpackage (revisit in Phase 8)
 
-Settled (see `docs/decisions/`): the three-module layout and Kotlin DSL (0001), Java 21 + JavaFX 21 LTS (0002), SQLite + JDBC + Flyway (0003), the MIT license (0004), Web Scrobbler webhook delivery and auth (0005), the domain model, identity rules and database schema (0006), webhook receiver behaviour and settings (0008), and JSON parsing with Jackson 3 (0009). Proposed: the GitHub music card (0007).
+Settled (see `docs/decisions/`): the three-module layout and Kotlin DSL (0001), Java 21 + JavaFX 21 LTS (0002), SQLite + JDBC + Flyway (0003), the MIT license (0004), Web Scrobbler webhook delivery and auth (0005), the domain model, identity rules and database schema (0006), webhook receiver behaviour and settings (0008), JSON parsing with Jackson 3 (0009), and artwork download and caching (0010). Proposed: the GitHub music card (0007).
 
 ## Third-Party Rights
 

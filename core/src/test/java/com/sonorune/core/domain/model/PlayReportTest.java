@@ -164,7 +164,7 @@ class PlayReportTest {
     @ParameterizedTest
     @ValueSource(
             strings = {
-                "http://lastfm-img.freetls.fastly.net/i/u/300x300/a.png",
+                "http://images.example.com/covers/a.png",
                 "file:///C:/Users/someone/cover.png",
                 "/relative/cover.png"
             })
