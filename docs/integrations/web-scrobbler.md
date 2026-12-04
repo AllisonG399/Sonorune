@@ -6,11 +6,9 @@ Everything on this page was verified against Web Scrobbler **3.24.0** in **Chrom
 
 ## Setup (for users)
 
-> Until M5, Sonorune receives and logs webhooks but doesn't save plays yet.
-
 1. Start Sonorune and click **Copy** next to the webhook URL at the bottom of the window. It looks like `http://127.0.0.1:47321/webhook/webscrobbler/<your-token>`.
 2. In Web Scrobbler's settings, add a **Webhook**. Paste the URL, and enter `Sonorune` as the application name.
-3. Play something on YouTube Music. It appears in Sonorune once Web Scrobbler scrobbles it, which happens at the halfway point of the song, or after 30 seconds if the duration is unknown.
+3. Play something on YouTube Music. It is saved once Web Scrobbler scrobbles it, which happens at the halfway point of the song, or after 30 seconds if the duration is unknown.
 
 Things to know:
 
@@ -86,6 +84,8 @@ Empty or whitespace-only strings count as absent. Values are never invented. `We
 - **Album filled in late.** The first `nowplaying` for a song can have `album: null`, with the album appearing in the next event.
 - **Repeat plays.** Playing a song twice gives two scrobbles with the same `uniqueID` but different `startTimestamp`s, so (startTimestamp, artist, track) tells them apart.
 - **No delivery guarantee.** There are no retries and no catch-up after downtime.
+- **Occasionally nothing is sent.** In one session (2026-12-03), Web Scrobbler sent the first scrobble and then nothing for a repeat and a following song, while Sonorune was running and answering normally. The cause is unknown and wasn't reproducible: the next session, with the same songs, delivered every scrobble. Sonorune logs `Received a '<event>' webhook` for every event, so a missing line shows that Web Scrobbler didn't send it.
+- **Verified end to end (2026-12-03):** four plays of one song were saved as one track with four plays, each with its own start time. Every scrobble arrived exactly halfway through its song.
 
 ## Test fixtures
 
