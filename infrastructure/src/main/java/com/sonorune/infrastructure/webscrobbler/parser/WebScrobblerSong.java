@@ -9,7 +9,7 @@ package com.sonorune.infrastructure.webscrobbler.parser;
  *
  * @param parsed values read from the page
  * @param processed values after Web Scrobbler's corrections
- * @param metadata the play's start time and Last.fm artwork
+ * @param metadata the play's start time
  * @param connector the site the song was played on
  */
 public record WebScrobblerSong(

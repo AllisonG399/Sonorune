@@ -12,7 +12,7 @@ class ArtworkUrlsTest {
     @ValueSource(
             strings = {
                 "https://yt3.googleusercontent.com/abc=w544-h544-l90-rj",
-                "HTTPS://lastfm-img.freetls.fastly.net/i/u/300x300/a.png"
+                "HTTPS://images.example.com/covers/a.png"
             })
     void allowsAbsoluteHttpsUrls(String url) {
         assertThat(ArtworkUrls.isAllowed(URI.create(url))).isTrue();
@@ -21,7 +21,7 @@ class ArtworkUrlsTest {
     @ParameterizedTest
     @ValueSource(
             strings = {
-                "http://lastfm-img.freetls.fastly.net/i/u/300x300/a.png",
+                "http://images.example.com/covers/a.png",
                 "file:///C:/Users/someone/cover.png",
                 "ftp://example.com/cover.png",
                 "/relative/cover.png",
