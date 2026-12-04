@@ -1,7 +1,9 @@
 package com.sonorune.app;
 
+import com.sonorune.app.ui.errors.UncaughtErrorHandler;
 import com.sonorune.infrastructure.filesystem.AppDataPaths;
 import javafx.application.Application;
+import javafx.application.Platform;
 
 /**
  * Plain entry point that starts the JavaFX application.
@@ -10,7 +12,9 @@ import javafx.application.Application;
  * otherwise the JVM reports "JavaFX runtime components are missing".
  *
  * <p>Before anything logs, it tells the logging setup ({@code logback.xml}) where the log folder is
- * (ADR 0013), because the logging library reads its configuration on first use.
+ * (ADR 0013), because the logging library reads its configuration on first use. Then it installs
+ * the crash safety net, so an error no code caught is logged on every thread from the start; the
+ * application later adds the error banner to it.
  */
 public final class Launcher {
 
@@ -25,6 +29,8 @@ public final class Launcher {
                     LOG_DIRECTORY_PROPERTY,
                     AppDataPaths.forCurrentSystem().logDirectory().toString());
         }
+        Thread.setDefaultUncaughtExceptionHandler(
+                new UncaughtErrorHandler(Platform::isFxApplicationThread, Runnable::run, () -> {}));
         Application.launch(SonoruneApplication.class, args);
     }
 }

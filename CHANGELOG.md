@@ -52,6 +52,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - The new Sonorune logo (a teal disc with an orange record in peach vines) is shown larger in the header (64 px, with a 32 px wordmark) and is the window, taskbar, and tray icon.
 - ADR 0007 updated: the GitHub card keeps its layout but uses the app's six colors and the Sonorune logo instead of the initials.
 - ADR 0013 and a log file: Sonorune now writes `logs/sonorune.log` in its data folder, rotated (1 MB per file, 14 days, 5 MB in total), never containing the webhook token. Settings has an "Open log folder" link, and error messages point to it.
+- Crash safety net: any error no code caught, on any thread, is logged instead of lost. An error in the window also shows a banner saying that Sonorune is still recording and where the details are, until dismissed.
 - Every received webhook is logged (`Received a '<event>' webhook`), and so are duplicate plays, so it's always clear whether Web Scrobbler sent something.
 - SQLite persistence in `infrastructure`: the sqlite-jdbc driver and Flyway, the `V1` schema migration (ADR 0006), a connection factory that enforces foreign keys on every connection, and the per-OS data folder (`AppDataPaths`).
 - JDBC repositories for artists, albums, tracks, and listening events, with integration tests on temporary databases. Duplicate plays are ignored atomically, and the five most recent plays are read in one query that uses the `listening_event_recent` index.

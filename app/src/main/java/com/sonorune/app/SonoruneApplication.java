@@ -10,6 +10,9 @@ import com.sonorune.app.ui.common.HeaderController;
 import com.sonorune.app.ui.common.ImageLoading;
 import com.sonorune.app.ui.common.Logo;
 import com.sonorune.app.ui.common.RefreshOnNewPlay;
+import com.sonorune.app.ui.errors.ErrorBannerController;
+import com.sonorune.app.ui.errors.ErrorBannerViewModel;
+import com.sonorune.app.ui.errors.UncaughtErrorHandler;
 import com.sonorune.app.ui.logs.LogFolderController;
 import com.sonorune.app.ui.recentlyplayed.NowPlayingController;
 import com.sonorune.app.ui.recentlyplayed.NowPlayingViewModel;
@@ -71,6 +74,7 @@ public final class SonoruneApplication extends Application {
     private final ExecutorService coverWorker = singleDaemonThread("sonorune-covers");
     private final ExecutorService settingsWorker = singleDaemonThread("sonorune-settings");
 
+    private final ErrorBannerViewModel errorBanner = new ErrorBannerViewModel();
     private final WebhookUrlViewModel webhookUrl = new WebhookUrlViewModel();
     private final RecentlyPlayedViewModel recentlyPlayed =
             new RecentlyPlayedViewModel(
@@ -105,6 +109,12 @@ public final class SonoruneApplication extends Application {
                 System.getProperty("os.version"));
         window = stage;
         Platform.setImplicitExit(false); // hiding the window to the tray must not quit
+        // The crash safety net, now with the banner: an error in the window is logged and shown.
+        UncaughtErrorHandler errors =
+                new UncaughtErrorHandler(
+                        Platform::isFxApplicationThread, Platform::runLater, errorBanner::show);
+        Thread.setDefaultUncaughtExceptionHandler(errors);
+        Thread.currentThread().setUncaughtExceptionHandler(errors);
         FXMLLoader loader = new FXMLLoader(resource("/fxml/main-view.fxml"));
         loader.setControllerFactory(this::createController);
         Parent root = loader.load();
@@ -281,6 +291,9 @@ public final class SonoruneApplication extends Application {
 
     /** Builds controllers with their dependencies; FXML only names the controller class. */
     private Object createController(Class<?> type) {
+        if (type == ErrorBannerController.class) {
+            return new ErrorBannerController(errorBanner);
+        }
         if (type == HeaderController.class) {
             return new HeaderController();
         }
