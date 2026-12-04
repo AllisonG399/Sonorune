@@ -10,7 +10,7 @@ import javafx.scene.image.ImageView;
 public final class HeaderController {
 
     /** The mark's displayed size, in pixels. */
-    static final double LOGO_SIZE = 40;
+    static final double LOGO_SIZE = 64;
 
     @FXML private ImageView logoView;
 

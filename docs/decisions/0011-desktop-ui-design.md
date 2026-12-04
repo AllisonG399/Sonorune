@@ -9,7 +9,7 @@ M7 builds Sonorune's window: what is playing now, the five most recent plays wit
 
 The maintainer wants the app to feel **unique, clean, and cozy**: warm, a little plant-filled, like reading with music on, with a slight retro feel. It should be as clean as YouTube Music or Last.fm, and it must not look AI-generated or generic. The maintainer picked the colors, and the logo uses them too: a record wrapped in leaves, with one leaf forming the tonearm.
 
-The GitHub music card (ADR 0007) is a separate design; the app doesn't copy the card's style. (On 2026-12-04 the maintainer decided to restyle the card too; that is decided in ADR 0007, for M9.)
+The GitHub music card (ADR 0007) keeps its own layout; the app doesn't copy it. Since 2026-12-04 the card uses this ADR's six colors and the Sonorune logo (ADR 0007, built in M9).
 
 ## Decision
 
@@ -44,7 +44,7 @@ Six colors, all from the logo or chosen with it. No other color appears in the a
 | `#273a3e` | teal | The now-playing panel (the logo's leaves); song titles, headings, and other main text on paper; the Copy button |
 | `#56453b` | brown | Secondary text on paper ("Artist · Album", times, messages); the placeholder behind a missing now-playing cover |
 | `#e0c0b1` | peach | Lines between songs, the row hover tint, cover placeholders in the list; secondary text on the teal panel (the logo's circle) |
-| `#b06419` | orange | Only the live dot and keyboard-focus outlines |
+| `#b06419` | orange | Only the live dot and keyboard-focus outlines (and the record in the logo) |
 
 All colors are JavaFX CSS *looked-up colors* in `styles/theme.css`, in two layers: the six palette colors, then **roles** (`window-bg`, `paper-bg`, `text`, `text-secondary`, `panel-bg`, `row-line`, `action-bg`, and so on) that map to them. `app.css` uses only the roles, so restyling, or a future theme, changes only `theme.css`.
 
@@ -66,7 +66,7 @@ How it got here (2026-12-04): a first dark-brown version with a green panel was 
 **Layout** (one window, 480 × 880, or the screen's height if that is less; resizable. The paper panel scrolls, with a thin flat scrollbar, only when the window is too short):
 
 ```
- [logo] Sonorune                              ← cream Georgia wordmark on gray
+ [logo] Sonorune                              ← 64 px logo, cream Georgia wordmark on gray
  ═══════════════════════════════════════      ← thin cream double rule
 ╭─────────────────────────────────────────╮   ← cream paper panel
 │ ┌─────────────────────────────────────┐ │
@@ -98,12 +98,12 @@ How it got here (2026-12-04): a first dark-brown version with a green panel was 
 
 **Logo**
 
-- The logo mark (a peach circle with a gray record wrapped in teal vines) is shown next to the "Sonorune" wordmark in the header and used as the window and taskbar icon. It is loaded from one replaceable file, `app/src/main/resources/images/logo.png`: a square, transparent PNG, 512 × 512 or larger. The maintainer's 2048 × 1617 original is stored padded to a 1024 × 1024 square, so the icon isn't stretched. Without that file, the wordmark stands alone.
+- The logo mark is a teal disc with an **orange** record (cream grooves) wrapped in peach vines, in the app's own colors. It went through three versions on 2026-12-04: a peach circle with a gray record, a teal disc with a gray record, and this one, chosen because the orange record stands out on the gray window and stays recognisable at taskbar and tray size (a cream record was considered, but it blends with the cream wordmark beside it). The orange here is the logo's, a brand color; in the interface itself orange stays limited to the live dot and focus outlines. It is shown at 64 px next to the 32 px "Sonorune" wordmark in the header, and used as the window, taskbar, and tray icon. It is loaded from one replaceable file, `app/src/main/resources/images/logo.png`: a square, transparent PNG, 512 × 512 or larger. The maintainer's 2048 × 1617 original is cropped to its visible edges and stored as a 1024 × 1024 square, so it fills its space and the icon isn't stretched. Without that file, the wordmark stands alone.
 - The logo is the maintainer's own artwork, so it may live in the repository. The MIT license (ADR 0004) covers the code. Whether the logo and name get separate brand protection is the maintainer's decision before the first release.
 
 **The GitHub card**
 
-- The card is restyled in M9 (decided 2026-12-04; design to be agreed and recorded in ADR 0007). User-selectable card styles are a later feature, after the first release.
+- The card keeps its layout but takes the app's six colors and shows the Sonorune logo instead of the initials (decided 2026-12-04, ADR 0007; built in M9). User-selectable card styles are a later feature, after the first release.
 
 ## Consequences
 

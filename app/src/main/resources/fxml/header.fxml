@@ -11,7 +11,7 @@
       fx:controller="com.sonorune.app.ui.common.HeaderController"
       styleClass="header">
     <HBox styleClass="header-bar">
-        <ImageView fx:id="logoView" fitWidth="40" fitHeight="40" preserveRatio="true"
+        <ImageView fx:id="logoView" fitWidth="64" fitHeight="64" preserveRatio="true"
                    smooth="true"/>
         <Label text="Sonorune" styleClass="wordmark"/>
     </HBox>
