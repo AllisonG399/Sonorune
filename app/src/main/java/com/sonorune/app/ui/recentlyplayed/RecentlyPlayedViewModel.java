@@ -56,6 +56,7 @@ public final class RecentlyPlayedViewModel {
     private final RelativeTimeFormatter times;
 
     private final ReadOnlyObjectWrapper<State> state = new ReadOnlyObjectWrapper<>(State.LOADING);
+    private String databaseProblem; // what to show while the history can't be used (ADR 0016)
     private final ReadOnlyStringWrapper message = new ReadOnlyStringWrapper(LOADING_MESSAGE);
     private final ObservableList<RecentPlayRow> rows = FXCollections.observableArrayList();
     // One wrapper for the view model's lifetime: it follows `rows` through a weak listener, so a
@@ -94,7 +95,34 @@ public final class RecentlyPlayedViewModel {
      * through "Loading…".
      */
     public void reload() {
+        if (databaseProblem != null) {
+            showDatabaseProblem(databaseProblem); // reading would fail anyway
+            return;
+        }
         listLoader.run("Loading recent plays", getRecentPlays::execute, this::show, this::fail);
+    }
+
+    /**
+     * Shows that the listening history can't be used, instead of the list, until {@link
+     * #clearDatabaseProblem()} (ADR 0016). More specific than the general error.
+     *
+     * @param message what is wrong and what to do
+     * @throws NullPointerException if {@code message} is null
+     */
+    public void showDatabaseProblem(String message) {
+        databaseProblem = Objects.requireNonNull(message, "message must not be null");
+        rows.clear();
+        state.set(State.ERROR);
+        this.message.set(message);
+    }
+
+    /** The history can be used again: loads the list. */
+    public void clearDatabaseProblem() {
+        if (databaseProblem == null) {
+            return;
+        }
+        databaseProblem = null;
+        reload();
     }
 
     /** Updates the "3 min ago" texts to the current time; reads nothing from storage. */
@@ -139,6 +167,10 @@ public final class RecentlyPlayedViewModel {
     }
 
     private void fail(Exception failure) {
+        if (databaseProblem != null) {
+            showDatabaseProblem(databaseProblem);
+            return;
+        }
         // Already logged by the runner. The old list is cleared: showing it next to the error
         // would suggest it is up to date.
         rows.clear();

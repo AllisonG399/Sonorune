@@ -6,7 +6,10 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import com.sonorune.core.domain.model.ArtworkImage;
 import com.sonorune.core.domain.model.PlayReport;
 import com.sonorune.core.domain.model.RecentPlay;
+import com.sonorune.core.ports.RepositoryException;
 import com.sonorune.infrastructure.artwork.cache.FileArtworkCache;
+import com.sonorune.infrastructure.database.configuration.DatabaseStatus;
+import com.sonorune.infrastructure.database.configuration.DatabaseStatus.State;
 import com.sonorune.infrastructure.database.configuration.SqliteConnectionFactory;
 import com.sonorune.infrastructure.database.repository.JdbcListeningEventRepository;
 import com.sonorune.infrastructure.filesystem.AppDataPaths;
@@ -164,6 +167,63 @@ class AppServicesTest {
                     .containsExactly("Kept for later");
             assertThat(paths.pendingPlaysFile()).doesNotExist();
         }
+    }
+
+    @Test
+    void keepsReceivingPlaysWhenTheHistoryIsDamaged() throws Exception {
+        Files.writeString(paths.databaseFile(), "not a database", StandardCharsets.UTF_8);
+        List<DatabaseStatus> told = new CopyOnWriteArrayList<>();
+
+        try (AppServices services = new AppServices(paths)) {
+            services.addDatabaseStatusListener(told::add);
+            URI url = services.start(); // doesn't fail: the receiver runs
+
+            assertThat(told).extracting(DatabaseStatus::state).containsExactly(State.DAMAGED);
+            assertThat(post(url, SCROBBLE)).isEqualTo(200);
+            assertThat(JsonLinesPendingPlayStore.inDataDirectoryOf(paths).findAll())
+                    .extracting(PlayReport::trackTitle)
+                    .containsExactly("Tempo");
+            assertThatThrownBy(() -> services.recentPlays().execute())
+                    .isInstanceOf(RepositoryException.class); // the history stays closed
+            assertThat(Files.readString(paths.databaseFile())).isEqualTo("not a database");
+        }
+    }
+
+    @Test
+    void recoversOnceTheHistoryIsFixedAndSavesTheWaitingPlays() throws Exception {
+        Files.writeString(paths.databaseFile(), "not a database", StandardCharsets.UTF_8);
+        List<DatabaseStatus> told = new CopyOnWriteArrayList<>();
+
+        try (AppServices services = new AppServices(paths)) {
+            services.addDatabaseStatusListener(told::add);
+            URI url = services.start();
+            post(url, SCROBBLE);
+
+            Files.delete(paths.databaseFile()); // the user moved the damaged file away
+            services.retryNow(); // what the 5-minute schedule does
+
+            assertThat(told)
+                    .extracting(DatabaseStatus::state)
+                    .containsExactly(State.DAMAGED, State.READY);
+            assertThat(services.recentPlays().execute())
+                    .extracting(RecentPlay::trackTitle)
+                    .containsExactly("Tempo");
+            assertThat(paths.pendingPlaysFile()).doesNotExist();
+        }
+    }
+
+    @Test
+    void explainsAHistoryProblemInPlainWords() {
+        assertThat(AppServices.describeDatabaseProblem(DatabaseStatus.READY)).isEmpty();
+        assertThat(AppServices.describeDatabaseProblem(new DatabaseStatus(State.DAMAGED, "x")))
+                .get(org.assertj.core.api.InstanceOfAssertFactories.STRING)
+                .contains("damaged")
+                .contains("kept safe")
+                .contains("backups");
+        assertThat(AppServices.describeDatabaseProblem(new DatabaseStatus(State.UNAVAILABLE, "x")))
+                .get(org.assertj.core.api.InstanceOfAssertFactories.STRING)
+                .contains("kept safe")
+                .contains("automatically");
     }
 
     @Test

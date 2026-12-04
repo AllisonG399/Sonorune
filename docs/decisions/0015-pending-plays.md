@@ -22,5 +22,5 @@ Web Scrobbler sends each play once and never retries (ADR 0005). Until M8, if SQ
 
 - A temporary database problem no longer loses plays; they appear in the history once it works again, at their original times.
 - A play may sit in the pending file for up to 5 minutes (or until the next start) before it shows in the window. The log says when a play was kept and when waiting plays were saved.
-- If the database can't be opened or migrated at startup, the receiver doesn't start at all yet, so plays aren't received. Handling that case (keep receiving into the pending file, show a database problem in the window) is part of the database health work in M8.
+- If the database can't be opened, is damaged, or can't be migrated at startup, the receiver still starts and plays wait as pending plays; see [ADR 0016](0016-database-health.md).
 - A pending play that is already in the history (for example, saved just before a crash) is recognised as a duplicate and removed.
