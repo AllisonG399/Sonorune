@@ -73,12 +73,12 @@ The `Song` object (fields Sonorune uses are in bold):
 | Artist | `processed.artist` → `parsed.artist` | Reject the play (logged) |
 | Album | `processed.album` → `parsed.album` | Stored as absent |
 | Album artist | `processed.albumArtist` → `parsed.albumArtist` | Stored as absent |
-| Duration | `processed.duration` (seconds) | Stored as absent |
-| Played at | `metadata.startTimestamp` (seconds) | `time` (ms) as a fallback, logged |
-| Artwork URL | `parsed.trackArt` → `metadata.trackArtUrl` | Placeholder artwork |
+| Duration | `processed.duration` → `parsed.duration` (seconds; fractions kept) | Stored as absent; also when not finite or ≤ 0 |
+| Played at | `metadata.startTimestamp` (seconds, if > 0) | `time` (ms) as a fallback, logged; with neither, the play is rejected |
+| Artwork URL | The first **usable** (absolute `https`) of `parsed.trackArt` → `metadata.trackArtUrl` | Placeholder artwork |
 | Source | `connector.id` | Stored as absent |
 
-Empty or whitespace-only strings count as absent. Values are never invented.
+Empty or whitespace-only strings count as absent. Values are never invented. `WebScrobblerAdapter` implements this table and turns each play into a provider-neutral `PlayReport`. A `scrobble` with several entries in `data.songs` (cached plays) gives one `PlayReport` per entry.
 
 ## Quirks
 
