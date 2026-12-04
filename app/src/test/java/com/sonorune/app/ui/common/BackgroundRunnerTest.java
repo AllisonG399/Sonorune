@@ -4,11 +4,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.io.IOException;
-import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Queue;
-import java.util.concurrent.Executor;
 import org.junit.jupiter.api.Test;
 
 class BackgroundRunnerTest {
@@ -93,26 +90,5 @@ class BackgroundRunnerTest {
         assertThatThrownBy(() -> runner.run("Loading", () -> "x", result -> {}, null))
                 .isInstanceOf(NullPointerException.class);
         assertThat(worker.isEmpty()).isTrue();
-    }
-
-    /** Holds submitted tasks until the test runs them, so each thread's step can be checked. */
-    private static final class QueuedExecutor implements Executor {
-        private final Queue<Runnable> tasks = new ArrayDeque<>();
-
-        @Override
-        public void execute(Runnable task) {
-            tasks.add(task);
-        }
-
-        void runAll() {
-            Runnable task;
-            while ((task = tasks.poll()) != null) {
-                task.run();
-            }
-        }
-
-        boolean isEmpty() {
-            return tasks.isEmpty();
-        }
     }
 }
