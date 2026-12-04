@@ -99,7 +99,11 @@ public final class ListeningEventProcessor {
             notifyListeners(report);
             return PlayOutcome.SAVED;
         }
-        LOG.debug("Ignored a duplicate play of \"{}\" by {}", track.title(), artist.name());
+        LOG.info(
+                "Ignored a duplicate of the play of \"{}\" by {} that started at {}",
+                track.title(),
+                artist.name(),
+                report.playedAt());
         return PlayOutcome.DUPLICATE;
     }
 
