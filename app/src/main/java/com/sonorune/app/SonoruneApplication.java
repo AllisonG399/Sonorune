@@ -95,6 +95,15 @@ public final class SonoruneApplication extends Application {
         // Live updates (Observer): each new play reloads the list; the now-playing panel follows
         // the list's first row on its next refresh.
         services.addPlayListener(new RefreshOnNewPlay(Platform::runLater, recentlyPlayed::reload));
+        // First start: with no history yet, open the setup so the webhook URL is in view.
+        recentlyPlayed
+                .stateProperty()
+                .addListener(
+                        (observable, oldState, state) -> {
+                            if (state == RecentlyPlayedViewModel.State.EMPTY) {
+                                webhookUrl.open();
+                            }
+                        });
         startServicesInBackground();
     }
 
