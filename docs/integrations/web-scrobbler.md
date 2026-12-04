@@ -89,6 +89,8 @@ Empty or whitespace-only strings count as absent. Values are never invented.
 
 ## Test fixtures
 
+`WebScrobblerParserTest` parses every fixture below, so a change in Web Scrobbler's payload shape shows up as a failing test once the fixtures are refreshed from new captures.
+
 Sanitised real payloads live in [`infrastructure/src/test/resources/webscrobbler/`](../../infrastructure/src/test/resources/webscrobbler/). `controllerTabId`, `originUrl` and `userPlayCount` were replaced with neutral values.
 
 | File | Shows |
