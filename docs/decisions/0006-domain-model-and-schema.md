@@ -115,3 +115,7 @@ CREATE INDEX listening_event_recent ON listening_event (played_at DESC, id DESC)
 - Two different songs with the same title by the same artist (for example a live version with an identical title) are treated as one track. In practice Web Scrobbler and YouTube Music usually label such versions differently ("(Live)").
 - Matching and identity rules live in `core` and are unit-tested there. The database enforces the same rules with unique constraints on the key columns, so the two must stay in step: changing `NameKey` normalization later requires a migration that recomputes every `_key` column.
 - Changing the schema means adding a new Flyway migration, never editing `V1` once it has been applied.
+
+## Addendum (2026-12-03, M5)
+
+The "first non-empty album wins" rule also applies to a track's **duration** and **artwork URL**: a track takes each of them from the first play that has a usable value (`Track.withDurationIfAbsent`, `Track.withArtworkUrlIfAbsent`), and later, different values are ignored. Reasons: the spike showed both are often missing on a song's first play ("The Fool" had no duration), and keeping the first known value means what the UI shows never changes after the fact, as for names and albums. `ListeningEventProcessor` applies all three rules and writes the track only when one of them added something.
