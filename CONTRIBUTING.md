@@ -34,6 +34,7 @@ You need JDK 21 (Temurin recommended). You don't need to install Gradle; use the
 
 - Write meaningful commit messages. A short imperative summary line is enough, for example `feat: parse Web Scrobbler scrobble events`. Add a body when the reason for the change isn't obvious.
 - Make one logical change per commit.
+- Commit in dependency order: every commit must build and pass `./gradlew build` on its own. A commit may use code added in an earlier commit, never code added in a later one. A commit that doesn't build breaks `git bisect` and fails CI's push check, even when the pull request as a whole passes.
 
 ## Code standards
 
