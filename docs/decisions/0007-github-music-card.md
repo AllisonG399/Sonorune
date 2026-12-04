@@ -34,7 +34,10 @@ On 2026-12-03 it was decided to include the card in the **first release**, not a
 
 **Publishing**
 
-- Sonorune updates the file in the user's profile repository through the GitHub REST API (`PUT /repos/{owner}/{repo}/contents/{path}`), using `java.net.http.HttpClient` over HTTPS with timeouts.
+- Sonorune updates the file in the user's profile repository through the GitHub REST API (`PUT /repos/{owner}/{repo}/contents/{path}`), using `java.net.http.HttpClient` over HTTPS with timeouts (`GitHubContentsPublisher`, M9). It first reads the file's current version (`GET` on the same path, `?ref=<branch>`) and **skips the upload when GitHub already has exactly this card**, so there are no empty commits, even after a restart. If the file changed in between (409/422), it reads it again and retries once.
+- **Redirects are never followed**, so the token can't be sent to another host; the token travels only in the `Authorization: Bearer` header. Requests identify themselves only as `User-Agent: Sonorune`.
+- **Every failure has a reason** (`CardPublishException`): a rejected token (401), no access to the repository (403), a missing repository, branch, or path (404, or a redirect), rate limiting (403 with `x-ratelimit-remaining: 0`, or 429; retried after GitHub's reset or `retry-after` time), a conflict, or GitHub being unreachable (5xx, timeouts, offline). The first three need the user; the others are retried later. Messages are in plain words and never contain the token.
+- **Where to publish** (`CardDestination`): owner, repository, path, and branch are checked against GitHub's naming rules, and paths can't contain `..`, empty parts, or a leading slash, so nothing can steer the request elsewhere.
 - **Rate limit:** at most **one push every 10 minutes**, and only when the rendered SVG differs from the last one pushed. When now-playing expires, one more push is scheduled, so the card doesn't keep saying "Listening now".
 - **No quiet hours** (decided 2026-12-04): unlike the old workflow (6:00–22:30 only), the card is published whenever Sonorune records a change, at any time of day, within the 10-minute limit.
 - The commit message stays "🎵 Update currently listening".
