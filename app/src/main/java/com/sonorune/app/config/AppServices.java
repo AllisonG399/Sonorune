@@ -9,7 +9,10 @@ import com.sonorune.core.application.usecase.GetNowPlaying;
 import com.sonorune.core.application.usecase.GetRecentPlays;
 import com.sonorune.infrastructure.artwork.cache.FileArtworkCache;
 import com.sonorune.infrastructure.artwork.provider.HttpArtworkProvider;
+import com.sonorune.infrastructure.database.configuration.DatabaseBackup;
 import com.sonorune.infrastructure.database.configuration.DatabaseMigrator;
+import com.sonorune.infrastructure.database.configuration.DatabaseSetup;
+import com.sonorune.infrastructure.database.configuration.DatabaseStatus;
 import com.sonorune.infrastructure.database.configuration.SqliteConnectionFactory;
 import com.sonorune.infrastructure.database.repository.JdbcAlbumRepository;
 import com.sonorune.infrastructure.database.repository.JdbcArtistRepository;
@@ -30,11 +33,14 @@ import java.net.URI;
 import java.nio.file.Path;
 import java.time.Clock;
 import java.util.List;
+import java.util.Locale;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
+import java.util.function.Consumer;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -57,6 +63,10 @@ public final class AppServices implements AutoCloseable {
     private final SqliteConnectionFactory database;
     private final JdbcListeningEventRepository events;
     private final List<PlayListener> playListeners = new CopyOnWriteArrayList<>();
+    private final List<Consumer<DatabaseStatus>> databaseListeners = new CopyOnWriteArrayList<>();
+    private final DatabaseSetup databaseSetup;
+    private volatile DatabaseStatus databaseStatus = DatabaseStatus.READY;
+    private volatile PlayRecorder recorder; // set by start()
     // Saves plays that had to wait (M8); a daemon thread, so it never keeps the app alive.
     private final ScheduledExecutorService retries =
             Executors.newSingleThreadScheduledExecutor(
@@ -74,6 +84,11 @@ public final class AppServices implements AutoCloseable {
         // Opens nothing yet: connections are made on first use, after start() has migrated.
         this.database = new SqliteConnectionFactory(paths.databaseFile());
         this.events = new JdbcListeningEventRepository(database, clock);
+        this.databaseSetup =
+                new DatabaseSetup(
+                        database,
+                        new DatabaseMigrator(database),
+                        new DatabaseBackup(database, paths.backupDirectory(), clock));
         // Building the service opens nothing; its download thread starts with the first cover.
         this.artwork =
                 ArtworkService.create(
@@ -139,6 +154,24 @@ public final class AppServices implements AutoCloseable {
     }
 
     /**
+     * Registers a listener to be told whether the listening history can be used (ADR 0016): once
+     * during {@link #start()}, and again whenever that changes. Called on a background thread.
+     *
+     * @param listener the listener
+     * @throws NullPointerException if {@code listener} is null
+     * @throws IllegalStateException if {@link #start()} has already run
+     */
+    public void addDatabaseStatusListener(Consumer<DatabaseStatus> listener) {
+        Objects.requireNonNull(listener, "listener must not be null");
+        synchronized (lock) {
+            if (receiver != null) {
+                throw new IllegalStateException("add database listeners before start()");
+            }
+            databaseListeners.add(listener);
+        }
+    }
+
+    /**
      * Returns the folder with Sonorune's log files (ADR 0013).
      *
      * @return the log folder; it may not exist yet
@@ -179,21 +212,24 @@ public final class AppServices implements AutoCloseable {
     }
 
     /**
-     * Loads the settings, brings the database schema up to date, builds the processing chain
-     * (parser → adapter → recorder → processor → JDBC repositories, with artwork fetched after each
-     * new play), saves plays that were kept waiting during an earlier run and schedules further
-     * retries every few minutes, and starts the webhook receiver. Blocks while doing so.
+     * Loads the settings, checks and upgrades the database (reported to the database status
+     * listeners, never thrown: plays are received even when the history can't be used, ADR 0016),
+     * builds the processing chain (parser → adapter → recorder → processor → JDBC repositories,
+     * with artwork fetched after each new play), saves plays that were kept waiting during an
+     * earlier run and schedules further retries every few minutes, and starts the webhook receiver.
+     * Blocks while doing so.
      *
      * @return the webhook URL to show the user; contains the secret token, so never log it
      * @throws IOException if the receiver's port is in use ({@link BindException}) or files can't
      *     be read or written
-     * @throws com.sonorune.core.ports.RepositoryException if the database can't be migrated
      */
     public URI start() throws IOException {
         LOG.info("Starting Sonorune with data in {}", paths.dataDirectory());
         WebhookSettings settings = SettingsStore.inDataDirectoryOf(paths).loadWebhookSettings();
 
-        new DatabaseMigrator(database).migrate();
+        // Check, back up, and migrate. Whatever is found, plays are still received: if the history
+        // can't be used, they wait as pending plays (ADR 0015, ADR 0016).
+        applyDatabaseStatus(databaseSetup.prepare());
 
         ListeningEventProcessor processor =
                 new ListeningEventProcessor(
@@ -206,17 +242,20 @@ public final class AppServices implements AutoCloseable {
         // Then the UI's listeners, so a new play's cover download is already queued.
         playListeners.forEach(processor::addListener);
         // Never lose a scrobble (M8): a play the history can't take now is kept and saved later.
-        PlayRecorder recorder =
+        PlayRecorder playRecorder =
                 new PlayRecorder(processor, JsonLinesPendingPlayStore.inDataDirectoryOf(paths));
-        recorder.retryPending(); // plays kept during an earlier run
+        recorder = playRecorder;
+        if (databaseStatus.isReady()) {
+            playRecorder.retryPending(); // plays kept during an earlier run
+        }
         retries.scheduleWithFixedDelay(
-                recorder::retryPending,
-                RETRY_INTERVAL_MINUTES,
-                RETRY_INTERVAL_MINUTES,
-                TimeUnit.MINUTES);
+                this::retryNow, RETRY_INTERVAL_MINUTES, RETRY_INTERVAL_MINUTES, TimeUnit.MINUTES);
         WebScrobblerSink sink =
                 new WebScrobblerSink(
-                        new WebScrobblerParser(), new WebScrobblerAdapter(), recorder, playback);
+                        new WebScrobblerParser(),
+                        new WebScrobblerAdapter(),
+                        playRecorder,
+                        playback);
 
         WebhookReceiver created = new WebhookReceiver(settings, sink);
         created.start();
@@ -240,6 +279,75 @@ public final class AppServices implements AutoCloseable {
         }
         retries.shutdownNow();
         artwork.close();
+    }
+
+    /**
+     * Checks a history that couldn't be used again, and saves waiting plays once it can (ADR 0015,
+     * ADR 0016). Runs every few minutes; package-private so tests can run it at once.
+     */
+    void retryNow() {
+        try {
+            if (!databaseStatus.isReady()) {
+                applyDatabaseStatus(databaseSetup.prepare());
+            }
+            PlayRecorder current = recorder;
+            if (databaseStatus.isReady() && current != null) {
+                current.retryPending();
+            }
+        } catch (RuntimeException e) {
+            // A scheduled task that throws is never run again: log and keep the schedule alive.
+            LOG.error("Checking the listening history again failed", e);
+        }
+    }
+
+    private void applyDatabaseStatus(DatabaseStatus status) {
+        DatabaseStatus previous = databaseStatus;
+        if (status.isReady()) {
+            database.reopen();
+            if (!previous.isReady()) {
+                LOG.info("The listening history can be used again");
+            }
+        } else {
+            // Keep the repositories out: nothing is written to a damaged or missing history.
+            database.close(status.state().name().toLowerCase(Locale.ROOT));
+            LOG.error(
+                    "The listening history can't be used ({}); new plays wait as pending plays",
+                    status.detail());
+        }
+        databaseStatus = status;
+        for (Consumer<DatabaseStatus> listener : databaseListeners) {
+            try {
+                listener.accept(status);
+            } catch (RuntimeException e) {
+                LOG.error("A database status listener failed", e);
+            }
+        }
+    }
+
+    /**
+     * Turns a problem with the listening history into a message for the window (ADR 0016).
+     *
+     * @param status the history's status
+     * @return what to show instead of the list, or empty if the history is fine
+     */
+    public static Optional<String> describeDatabaseProblem(DatabaseStatus status) {
+        return switch (status.state()) {
+            case READY -> Optional.empty();
+            case DAMAGED ->
+                    Optional.of(
+                            "Your listening history file is damaged, so Sonorune can't show it or"
+                                    + " add to it. New plays are kept safe in the meantime. To fix"
+                                    + " it, quit Sonorune, then in its data folder (the folder"
+                                    + " that holds the logs folder) replace sonorune.db with a"
+                                    + " copy from the backups folder, or move sonorune.db away to"
+                                    + " start a new history. Settings → Open log folder has the"
+                                    + " details.");
+            case UNAVAILABLE ->
+                    Optional.of(
+                            "Sonorune can't open your listening history right now; another"
+                                    + " program may be using it. New plays are kept safe and are"
+                                    + " added automatically once it's available again.");
+        };
     }
 
     /**
