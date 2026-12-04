@@ -4,7 +4,7 @@ Sonorune renders the music card for the maintainer's GitHub profile and publishe
 
 ## The new design (M9)
 
-`SvgCardRenderer` (`infrastructure.github`) draws the card in Sonorune's design language and six colors (ADR 0011). The coordinates are in the renderer; the structure is:
+`SvgCardRenderer` (`infrastructure.github`) draws the card in Sonorune's design language and six colors (ADR 0011). The maintainer approved this design on 2026-12-04 from a preview rendered with real listening history and shown in headless Edge as an `<img>`, the way GitHub displays it. The coordinates are in the renderer; the structure is:
 
 | Part | Look |
 |---|---|
