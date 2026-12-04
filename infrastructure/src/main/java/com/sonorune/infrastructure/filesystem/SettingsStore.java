@@ -1,5 +1,7 @@
 package com.sonorune.infrastructure.filesystem;
 
+import com.sonorune.core.domain.model.CardDestination;
+import com.sonorune.core.domain.model.CardSetup;
 import com.sonorune.infrastructure.webscrobbler.receiver.WebhookSettings;
 import com.sonorune.infrastructure.webscrobbler.receiver.WebhookToken;
 import java.io.IOException;
@@ -14,6 +16,7 @@ import java.nio.file.StandardCopyOption;
 import java.nio.file.attribute.PosixFileAttributeView;
 import java.nio.file.attribute.PosixFilePermissions;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Properties;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -41,6 +44,11 @@ public final class SettingsStore {
     static final String RUN_IN_BACKGROUND_KEY = "background.enabled";
     static final String REMIND_ON_CLOSE_KEY = "background.remindOnClose";
     static final String TRAY_HINT_SHOWN_KEY = "background.trayHintShown";
+    static final String CARD_ENABLED_KEY = "card.enabled";
+    static final String CARD_OWNER_KEY = "card.owner";
+    static final String CARD_REPOSITORY_KEY = "card.repository";
+    static final String CARD_PATH_KEY = "card.path";
+    static final String CARD_BRANCH_KEY = "card.branch";
 
     private static final Logger LOG = LoggerFactory.getLogger(SettingsStore.class);
     private static final String HEADER =
@@ -201,6 +209,68 @@ public final class SettingsStore {
         synchronized (lock) {
             Properties properties = read();
             store(properties, settings);
+            write(properties);
+        }
+    }
+
+    /**
+     * Loads the GitHub card's settings (ADR 0007). The token isn't here; it is in the system's
+     * secure storage (ADR 0017). A destination that isn't valid is logged and treated as not set.
+     *
+     * @return the settings; {@link CardSetup#OFF} for a new installation
+     * @throws UncheckedIOException if the file can't be read
+     */
+    public CardSetup loadCardSetup() {
+        synchronized (lock) {
+            Properties properties = read();
+            boolean enabled = flag(properties, CARD_ENABLED_KEY, false, new boolean[1]);
+            String owner = properties.getProperty(CARD_OWNER_KEY);
+            String repository = properties.getProperty(CARD_REPOSITORY_KEY);
+            if (owner == null || repository == null) {
+                return new CardSetup(enabled, Optional.empty());
+            }
+            try {
+                return new CardSetup(
+                        enabled,
+                        Optional.of(
+                                new CardDestination(
+                                        owner,
+                                        repository,
+                                        properties.getProperty(
+                                                CARD_PATH_KEY, CardDestination.DEFAULT_PATH),
+                                        properties.getProperty(
+                                                CARD_BRANCH_KEY, CardDestination.DEFAULT_BRANCH))));
+            } catch (IllegalArgumentException e) {
+                LOG.warn("The GitHub card's repository in {} isn't valid; enter it again", file);
+                return new CardSetup(enabled, Optional.empty());
+            }
+        }
+    }
+
+    /**
+     * Saves the GitHub card's settings, keeping every other setting as it is.
+     *
+     * @param setup the settings
+     * @throws NullPointerException if {@code setup} is null
+     * @throws UncheckedIOException if the file can't be read or written
+     */
+    public void saveCardSetup(CardSetup setup) {
+        Objects.requireNonNull(setup, "setup must not be null");
+        synchronized (lock) {
+            Properties properties = read();
+            properties.setProperty(CARD_ENABLED_KEY, Boolean.toString(setup.enabled()));
+            if (setup.destination().isPresent()) {
+                CardDestination destination = setup.destination().get();
+                properties.setProperty(CARD_OWNER_KEY, destination.owner());
+                properties.setProperty(CARD_REPOSITORY_KEY, destination.repository());
+                properties.setProperty(CARD_PATH_KEY, destination.path());
+                properties.setProperty(CARD_BRANCH_KEY, destination.branch());
+            } else {
+                properties.remove(CARD_OWNER_KEY);
+                properties.remove(CARD_REPOSITORY_KEY);
+                properties.remove(CARD_PATH_KEY);
+                properties.remove(CARD_BRANCH_KEY);
+            }
             write(properties);
         }
     }

@@ -81,6 +81,8 @@ public final class AppServices implements AutoCloseable {
     // The GitHub card (ADR 0007): its own thread, so it can never slow down or break recording.
     private final CardTokenStore cardTokens = KeyringCardTokenStore.forThisComputer();
     private final CardPublishingService card;
+    private final BuildMusicCard cardBuilder;
+    private final SvgCardRenderer cardRenderer;
     private final ScheduledExecutorService cardScheduler =
             Executors.newSingleThreadScheduledExecutor(
                     Thread.ofPlatform().name("sonorune-card").daemon().factory());
@@ -101,10 +103,12 @@ public final class AppServices implements AutoCloseable {
         // Opens nothing yet: connections are made on first use, after start() has migrated.
         this.database = new SqliteConnectionFactory(paths.databaseFile());
         this.events = new JdbcListeningEventRepository(database, clock);
+        this.cardBuilder = new BuildMusicCard(events, playback);
+        this.cardRenderer = new SvgCardRenderer(this::cachedCoverBytes, readLogo());
         this.card =
                 new CardPublishingService(
-                        new BuildMusicCard(events, playback),
-                        new SvgCardRenderer(this::cachedCoverBytes, readLogo()),
+                        cardBuilder,
+                        cardRenderer,
                         GitHubContentsPublisher.create(),
                         cardTokens,
                         clock);
@@ -353,6 +357,41 @@ public final class AppServices implements AutoCloseable {
     }
 
     // --- the GitHub card (ADR 0007, M9) ---
+
+    /**
+     * Reads the card's saved settings (ADR 0007). Reads a file: never call it on the JavaFX
+     * Application Thread.
+     *
+     * @return the settings; off and unset on first start
+     */
+    public CardSetup loadCardSetup() {
+        return SettingsStore.inDataDirectoryOf(paths).loadCardSetup();
+    }
+
+    /**
+     * Saves the card's settings and applies them. Writes a file: never call it on the JavaFX
+     * Application Thread.
+     *
+     * @param setup whether the card is on, and where it goes
+     */
+    public void applyCardSetup(CardSetup setup) {
+        SettingsStore.inDataDirectoryOf(paths).saveCardSetup(setup);
+        configureCard(setup);
+    }
+
+    /**
+     * Draws the card as it would look now, into a file in the system's temporary folder, without
+     * publishing it ("Open preview"). Reads the history: never call it on the JavaFX Application
+     * Thread.
+     *
+     * @return the SVG file
+     * @throws IOException if the file can't be written
+     */
+    public Path renderCardPreview() throws IOException {
+        Path preview = Path.of(System.getProperty("java.io.tmpdir"), "sonorune-card-preview.svg");
+        Files.writeString(preview, cardRenderer.render(cardBuilder.execute()));
+        return preview;
+    }
 
     /**
      * Applies the card's settings, on the card's own thread.
