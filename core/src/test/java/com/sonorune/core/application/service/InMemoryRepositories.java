@@ -92,10 +92,15 @@ final class InMemoryRepositories {
     static final class FakeEvents implements ListeningEventRepository {
         final List<SavedPlay> saved = new ArrayList<>();
         boolean failNextSave;
+        boolean failAllSaves; // the history stays unavailable until set back to false
+        int failOnceThisManyAreSaved = -1; // -1: never; otherwise fail from then on
 
         @Override
         public boolean saveIfAbsent(TrackId trackId, Instant playedAt, Optional<String> source) {
-            if (failNextSave) {
+            if (failNextSave
+                    || failAllSaves
+                    || (failOnceThisManyAreSaved >= 0
+                            && saved.size() >= failOnceThisManyAreSaved)) {
                 failNextSave = false;
                 throw new RepositoryException("disk full (simulated)");
             }
