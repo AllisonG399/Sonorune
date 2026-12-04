@@ -21,6 +21,16 @@ Sonorune renders the music card for the maintainer's GitHub profile and publishe
 - **Same card, same file:** rendering is deterministic, so an unchanged card is never published again.
 - **Links:** the top song and each row link to a YouTube Music search for "title artist".
 
+## Publishing (M9)
+
+`GitHubContentsPublisher` puts the card into the destination file through GitHub's contents API:
+
+1. `GET /repos/{owner}/{repo}/contents/{path}?ref={branch}` reads the current file and its version (`sha`). A folder at that path is refused; a missing file is created.
+2. If the file already holds exactly this card, nothing more happens: no empty commit.
+3. Otherwise `PUT` the same path with the card (base64), the branch, the commit message "🎵 Update currently listening", and the version read in step 1. A conflict (the file changed in between) gets one more try.
+
+The token goes only in the `Authorization` header; redirects are not followed; replies are capped at 2 MB; requests time out after 5 s (connect) and 15 s (whole request). The tests use a fake GitHub on the local machine that keeps files and versions like the real API, never the real GitHub.
+
 ## The original card (reference)
 
 ### Canvas
