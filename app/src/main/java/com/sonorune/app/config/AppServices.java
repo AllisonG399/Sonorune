@@ -1,12 +1,18 @@
 package com.sonorune.app.config;
 
 import com.sonorune.core.application.service.ArtworkService;
+import com.sonorune.core.application.service.CardPublishingService;
 import com.sonorune.core.application.service.ListeningEventProcessor;
 import com.sonorune.core.application.service.PlayListener;
 import com.sonorune.core.application.service.PlayRecorder;
 import com.sonorune.core.application.service.PlaybackTracker;
+import com.sonorune.core.application.usecase.BuildMusicCard;
 import com.sonorune.core.application.usecase.GetNowPlaying;
 import com.sonorune.core.application.usecase.GetRecentPlays;
+import com.sonorune.core.domain.model.CardSetup;
+import com.sonorune.core.domain.model.CardStatus;
+import com.sonorune.core.domain.model.CardToken;
+import com.sonorune.core.ports.CardTokenStore;
 import com.sonorune.infrastructure.artwork.cache.FileArtworkCache;
 import com.sonorune.infrastructure.artwork.provider.HttpArtworkProvider;
 import com.sonorune.infrastructure.database.configuration.DatabaseBackup;
@@ -22,14 +28,19 @@ import com.sonorune.infrastructure.filesystem.AppDataPaths;
 import com.sonorune.infrastructure.filesystem.BackgroundSettings;
 import com.sonorune.infrastructure.filesystem.JsonLinesPendingPlayStore;
 import com.sonorune.infrastructure.filesystem.SettingsStore;
+import com.sonorune.infrastructure.github.GitHubContentsPublisher;
+import com.sonorune.infrastructure.github.KeyringCardTokenStore;
+import com.sonorune.infrastructure.github.SvgCardRenderer;
 import com.sonorune.infrastructure.webscrobbler.adapter.WebScrobblerAdapter;
 import com.sonorune.infrastructure.webscrobbler.adapter.WebScrobblerSink;
 import com.sonorune.infrastructure.webscrobbler.parser.WebScrobblerParser;
 import com.sonorune.infrastructure.webscrobbler.receiver.WebhookReceiver;
 import com.sonorune.infrastructure.webscrobbler.receiver.WebhookSettings;
 import java.io.IOException;
+import java.io.InputStream;
 import java.net.BindException;
 import java.net.URI;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Clock;
 import java.util.List;
@@ -67,6 +78,12 @@ public final class AppServices implements AutoCloseable {
     private final DatabaseSetup databaseSetup;
     private volatile DatabaseStatus databaseStatus = DatabaseStatus.READY;
     private volatile PlayRecorder recorder; // set by start()
+    // The GitHub card (ADR 0007): its own thread, so it can never slow down or break recording.
+    private final CardTokenStore cardTokens = KeyringCardTokenStore.forThisComputer();
+    private final CardPublishingService card;
+    private final ScheduledExecutorService cardScheduler =
+            Executors.newSingleThreadScheduledExecutor(
+                    Thread.ofPlatform().name("sonorune-card").daemon().factory());
     // Saves plays that had to wait (M8); a daemon thread, so it never keeps the app alive.
     private final ScheduledExecutorService retries =
             Executors.newSingleThreadScheduledExecutor(
@@ -84,6 +101,13 @@ public final class AppServices implements AutoCloseable {
         // Opens nothing yet: connections are made on first use, after start() has migrated.
         this.database = new SqliteConnectionFactory(paths.databaseFile());
         this.events = new JdbcListeningEventRepository(database, clock);
+        this.card =
+                new CardPublishingService(
+                        new BuildMusicCard(events, playback),
+                        new SvgCardRenderer(this::cachedCoverBytes, readLogo()),
+                        GitHubContentsPublisher.create(),
+                        cardTokens,
+                        clock);
         this.databaseSetup =
                 new DatabaseSetup(
                         database,
@@ -257,6 +281,9 @@ public final class AppServices implements AutoCloseable {
                         playRecorder,
                         playback);
 
+        // Check the card once a minute; it publishes only when on, set up, and changed (ADR 0007).
+        cardScheduler.scheduleWithFixedDelay(
+                () -> onCardThread(card::tick), 1, 1, TimeUnit.MINUTES);
         WebhookReceiver created = new WebhookReceiver(settings, sink);
         created.start();
         synchronized (lock) {
@@ -278,6 +305,7 @@ public final class AppServices implements AutoCloseable {
             }
         }
         retries.shutdownNow();
+        cardScheduler.shutdownNow();
         artwork.close();
     }
 
@@ -321,6 +349,99 @@ public final class AppServices implements AutoCloseable {
             } catch (RuntimeException e) {
                 LOG.error("A database status listener failed", e);
             }
+        }
+    }
+
+    // --- the GitHub card (ADR 0007, M9) ---
+
+    /**
+     * Applies the card's settings, on the card's own thread.
+     *
+     * @param setup whether the card is on, and where it goes
+     */
+    public void configureCard(CardSetup setup) {
+        Objects.requireNonNull(setup, "setup must not be null");
+        cardScheduler.execute(() -> onCardThread(() -> card.configure(setup)));
+    }
+
+    /** Publishes the card now, skipping the 10-minute wait ("Publish now"). */
+    public void publishCardNow() {
+        cardScheduler.execute(() -> onCardThread(card::publishNow));
+    }
+
+    /**
+     * Saves the card's token in the system's secure storage (ADR 0017) and tells the card. Blocks
+     * briefly: never call it on the JavaFX Application Thread.
+     *
+     * @param token the token
+     * @throws com.sonorune.core.ports.CardTokenStoreException if it can't be saved
+     */
+    public void saveCardToken(CardToken token) {
+        cardTokens.save(token);
+        cardScheduler.execute(() -> onCardThread(card::tokenChanged));
+    }
+
+    /**
+     * Removes the card's token from the system's secure storage and tells the card. Blocks briefly:
+     * never call it on the JavaFX Application Thread.
+     *
+     * @throws com.sonorune.core.ports.CardTokenStoreException if it can't be removed
+     */
+    public void removeCardToken() {
+        cardTokens.remove();
+        cardScheduler.execute(() -> onCardThread(card::tokenChanged));
+    }
+
+    /**
+     * Tells whether a token is saved, without revealing it. Blocks briefly: never call it on the
+     * JavaFX Application Thread.
+     *
+     * @return true if a valid token is saved
+     * @throws com.sonorune.core.ports.CardTokenStoreException if the storage can't be read
+     */
+    public boolean hasCardToken() {
+        return cardTokens.load().isPresent();
+    }
+
+    /**
+     * Registers a listener for the card's status, called on the card's thread.
+     *
+     * @param listener the listener
+     */
+    public void addCardStatusListener(Consumer<CardStatus> listener) {
+        card.addStatusListener(listener);
+    }
+
+    private static void onCardThread(Runnable work) {
+        try {
+            work.run();
+        } catch (RuntimeException e) {
+            // A scheduled task that throws is never run again: log and keep the card alive.
+            LOG.error("The GitHub card failed unexpectedly", e);
+        }
+    }
+
+    /** A cached cover's bytes, for the card; never downloads. */
+    private Optional<byte[]> cachedCoverBytes(URI url) {
+        return artwork.cachedArtworkFor(url)
+                .flatMap(
+                        file -> {
+                            try {
+                                return Optional.of(Files.readAllBytes(file));
+                            } catch (IOException e) {
+                                LOG.warn("Couldn't read a cached cover for the card", e);
+                                return Optional.empty();
+                            }
+                        });
+    }
+
+    /** The logo for the card, from the app's resources (ADR 0011). */
+    private static Optional<byte[]> readLogo() {
+        try (InputStream in = AppServices.class.getResourceAsStream("/images/logo.png")) {
+            return in == null ? Optional.empty() : Optional.of(in.readAllBytes());
+        } catch (IOException e) {
+            LOG.warn("Couldn't read the logo for the GitHub card", e);
+            return Optional.empty();
         }
     }
 
