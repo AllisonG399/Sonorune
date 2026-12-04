@@ -10,6 +10,8 @@ logback = "1.6.8"
 sqlite-jdbc = "3.54.1.0"
 # SQLite support is built into flyway-core; no separate flyway-database-* module is needed.
 flyway = "13.13.0"
+# Jackson 3 (package tools.jackson.*): unchecked exceptions, Java 17+. See ADR 0009.
+jackson = "3.3.0"
 
 # Build tooling
 spotless = "8.9.0"
@@ -30,6 +32,7 @@ slf4j-api = { module = "org.slf4j:slf4j-api", version.ref = "slf4j" }
 logback-classic = { module = "ch.qos.logback:logback-classic", version.ref = "logback" }
 sqlite-jdbc = { module = "org.xerial:sqlite-jdbc", version.ref = "sqlite-jdbc" }
 flyway-core = { module = "org.flywaydb:flyway-core", version.ref = "flyway" }
+jackson-databind = { module = "tools.jackson.core:jackson-databind", version.ref = "jackson" }
 
 # Gradle plugins used by the buildSrc convention plugin
 spotless-gradle-plugin = { module = "com.diffplug.spotless:spotless-plugin-gradle", version.ref = "spotless" }
