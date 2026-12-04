@@ -19,14 +19,14 @@ On 2026-12-03 it was decided to include the card in the **first release**, not a
 
 **Rendering**
 
-- Sonorune renders the card itself, in Java, in a new `infrastructure.github` package. The existing **layout** is ported exactly: the 900×620 size, fonts, coordinates, and "currently listening" and "recently played" sections. There is no Node.js dependency and no Last.fm API key.
-- **The card's colors match the app** (decided 2026-12-04): the six colors of ADR 0011 (record gray `#97867f`, cream `#f6f2e7`, teal `#273a3e`, brown `#56453b`, peach `#e0c0b1`, orange `#b06419`) replace the card's current palette, mapped role by role as in the app (for example, main text teal and secondary text brown on cream, cream text on teal), with the same contrast rules. The exact mapping onto the card's elements is agreed with the maintainer, with a rendered preview, when the card is built in M9.
+- Sonorune renders the card itself, in Java, in a new `infrastructure.github` package. There is no Node.js dependency and no Last.fm API key.
+- **The card is redesigned to look like Sonorune** (decided 2026-12-04, M9): the same content as before (the current or latest song with its cover, and the five most recently played), but in the app's design language and six colors (ADR 0011): cream paper on the record-gray frame, a teal panel for the current song, peach lines between songs, sentence-case headings, and the Sonorune logo. It stays 900×620 or close to it, so it fits the profile as before. The list rows show small thumbnail covers (shrunk before embedding, so the file stays small) and **no times**: the card is only republished when something changes, so a relative time like "2 min ago" would go stale on the profile (both decided 2026-12-04). The exact design is agreed with the maintainer from rendered previews, with the app's contrast rules. The original layout is recorded in `docs/integrations/github-card.md` for reference.
 - Data comes from `ListeningEventRepository.findMostRecent` (`RecentPlay`, [ADR 0006](0006-domain-model-and-schema.md)) and from the in-memory now-playing state (M5).
 - The top section shows the now-playing track if there is a current one, otherwise the most recent play. The list shows the five most recent plays, excluding the now-playing track, as the current script does.
 - Artwork is read from Sonorune's artwork cache (M6) and embedded as a base64 data URI. It must be embedded, because GitHub's image proxy doesn't load external images inside an SVG. Without artwork, the existing "♫" placeholder is shown.
 - **Every piece of text is XML-escaped** before it goes into the SVG (`&`, `<`, `>`, `"`, `'`). Song titles and artist names come from the web, so this prevents broken or injected markup. Escaping and truncation are unit-tested.
 - Each row links to a **YouTube Music search** for its title and artist (`https://music.youtube.com/search?q=<url-encoded "title artist">`). It doesn't use the stored video ID, because the spike showed that ID can belong to a different song during track changes.
-- **The Sonorune logo replaces the "AG" initials** (decided 2026-12-04): the card shows the logo mark (`images/logo.png`, ADR 0011) where the initials were, embedded as a base64 data URI like the artwork. There is no watermark text setting.
+- **The Sonorune logo replaces the "AG" initials** (decided 2026-12-04): the card shows the logo mark (`images/logo.png`, ADR 0011), embedded as a base64 data URI like the artwork. There is no watermark text setting.
 
 **"Listening now"**
 
@@ -36,9 +36,10 @@ On 2026-12-03 it was decided to include the card in the **first release**, not a
 
 - Sonorune updates the file in the user's profile repository through the GitHub REST API (`PUT /repos/{owner}/{repo}/contents/{path}`), using `java.net.http.HttpClient` over HTTPS with timeouts.
 - **Rate limit:** at most **one push every 10 minutes**, and only when the rendered SVG differs from the last one pushed. When now-playing expires, one more push is scheduled, so the card doesn't keep saying "Listening now".
+- **No quiet hours** (decided 2026-12-04): unlike the old workflow (6:00–22:30 only), the card is published whenever Sonorune records a change, at any time of day, within the 10-minute limit.
 - The commit message stays "🎵 Update currently listening".
 - **Configuration**, all required before anything is published: repository owner and name, file path (default `assets/currently-listening.svg`), branch (default `main`), and a GitHub token.
-- **Token:** a fine-grained personal access token limited to the one repository, with only "Contents: read and write". It is stored only in the operating system's secure storage (Windows Credential Manager, macOS Keychain, Secret Service on Linux), never in a file, `java.util.prefs`, logs, or exception messages. The library for secure storage is chosen in M9, with a reason, as CLAUDE.md requires for new dependencies.
+- **Token:** a fine-grained personal access token limited to the one repository, with only "Contents: read and write". It is stored only in the operating system's secure storage (Windows Credential Manager, macOS Keychain, Secret Service on Linux), never in a file, `java.util.prefs`, logs, or exception messages. The library is **`java-keyring`** (decided 2026-12-04): BSD 3-Clause (MIT-compatible; its notice ships with the installers), one API for Windows Credential Manager, the macOS Keychain, and the Linux Secret Service. It was preferred to JNA's `jna-platform` alone (fewer dependencies, but Windows only) so that macOS and Linux work too; Microsoft's `credential-secure-storage-for-java` was ruled out because it was archived in March 2025. Its own README notes that, for apps installed with MSI or EXE installers, Credential Manager offers no protection from other programs running as the same user; the token's narrow scope and expiry limit that risk. Details in the token storage ADR (M9).
 - **Off by default.** Nothing is published until the user configures and enables the card. Publishing failures (offline, expired token, rate limit) are logged and retried at the next allowed time. They never affect recording plays.
 - All rendering and network work runs off the JavaFX Application Thread.
 
@@ -48,7 +49,7 @@ On 2026-12-03 it was decided to include the card in the **first release**, not a
 
 ## Consequences
 
-- The card's design was first kept exactly as it is (2026-12-03). On 2026-12-04 the maintainer decided to keep its **layout** but use **the app's colors** and **the Sonorune logo instead of the initials** (see Rendering). User-selectable style options remain a later feature, after the first release.
+- The card's design was first kept exactly as it is (2026-12-03), then kept in layout with the app's colors and logo, and finally (2026-12-04) redesigned to look like Sonorune (see Rendering). User-selectable style options remain a later feature, after the first release.
 - The card only updates while Sonorune is running, the same limit as recording plays. The opt-in `runInBackground` setting (ADR 0012) keeps it running with the window closed.
 - The profile repository gets up to about six commits an hour while listening, and none while idle.
 - The card publicly shows what the user listens to. That's the purpose of the feature, so it is strictly opt-in.
