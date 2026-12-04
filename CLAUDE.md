@@ -15,7 +15,7 @@ Guidance for Claude Code when working in this repository.
 ## Current Status
 
 - Phase 1 (Project Foundation, M1) is complete: Gradle multi-module build, package layout, the JavaFX entry point and window, Spotless, SpotBugs, JaCoCo, CI, Dependabot, the [architecture overview](docs/architecture/overview.md), ADRs 0001–0004, and the community files.
-- The Web Scrobbler localhost spike is done: delivery to `127.0.0.1` works and the auth mechanism is decided ([ADR 0005](docs/decisions/0005-webscrobbler-webhook-delivery-and-auth.md), [integration guide](docs/integrations/web-scrobbler.md)). M2 (domain models, repository ports, and the schema in [ADR 0006](docs/decisions/0006-domain-model-and-schema.md)) is merged. M3 (SQLite persistence: the `V1` migration, `AppDataPaths`, `SqliteConnectionFactory`, `DatabaseMigrator`, and JDBC repositories for all four ports) is merged. M4 (the webhook receiver per [ADR 0008](docs/decisions/0008-webhook-receiver-behaviour.md), wired into the app with the URL section in `ui.webhook`) is merged. M5 (event processing: Jackson 3 parsing per ADR 0009, `WebScrobblerAdapter`, `ListeningEventProcessor`, `PlaybackTracker`, `PlayListener`, and `WebScrobblerSink`, wired in `AppServices`) is merged, verified end to end with real plays. The backend works: plays are received, deduplicated, and saved. M6 (artwork per [ADR 0010](docs/decisions/0010-artwork-download-and-cache.md): `HttpArtworkProvider` with an allowlist and limits, `FileArtworkCache`, and `ArtworkService` as a `PlayListener`, exposed as `AppServices.artwork()`) is complete on `feat/artwork`, verified with a real play: a complete 544×544 JPEG was cached once for three plays. Covers of plays saved before M6 are fetched when the UI asks for them (M7). Next: M7, `feat/recently-played-ui`.
+- The Web Scrobbler localhost spike and M2–M6 are merged: the backend receives, deduplicates, and saves plays, and caches their covers. In progress: M7, the desktop window, on `feat/recently-played-ui`, following [ADR 0011](docs/decisions/0011-desktop-ui-design.md).
 - Work through phases and milestones in order. Finish and validate each milestone before starting unrelated features.
 
 ## Tech Stack
@@ -109,6 +109,15 @@ Web Scrobbler → `POST http://127.0.0.1:<port>/webhook/webscrobbler/<token>` �
 - Privacy: no telemetry, no accounts, no central server. Never publish anything without the user explicitly configuring it.
 - Never commit secrets, local `.db` files, cached artwork, or build output.
 
+## UI design (ADR 0011)
+
+- **Unique, clean, and cozy** (warm, plants, reading with music, slightly retro), as clean as YouTube Music or Last.fm, on the dark brown background. It must not look AI-generated or generic. The GitHub card is a separate design and is not copied.
+- Platform sans-serif (Segoe UI/Arial) everywhere; Georgia bold only for the "Sonorune" wordmark. Bold sentence-case section headings. One column; rows separated by thin 1 px lines; 48 px covers in rows, about 140 px for now playing.
+- Retro touches stay restrained: record-sleeve covers (4 px radius, hairline edge) and a thin double rule under the header.
+- **Never:** neon, glows or drop shadows; glass, blur or gradients; bento or card grids; pill shapes (radius ≤ 8 px); emoji or icon libraries; marketing copy; decorative animation.
+- Colors only through the tokens in `styles/theme.css`. Mind the contrast rules: `muted` text only on `background`; on `surface` use `muted-on-surface`; `accent` only for indicators and large or bold text.
+- Copy is plain and specific. Empty, loading, and error states are designed, never blank.
+
 ## Threading
 
 Network, DB, and image work must never run on the JavaFX Application Thread. Use `javafx.concurrent.Task` or executors, and update the UI only through `Platform.runLater` or JavaFX property bindings on the FX thread.
@@ -156,7 +165,7 @@ Always use the wrapper. On Windows, `gradlew.bat` works from PowerShell and `./g
 7. **GitHub card (M9, in the first release):** GitHub music-card SVG of the last 5 plays, secure credentials. More providers stay post-MVP.
 8. **Release (M10):** jpackage installers, docs, GitHub Releases.
 
-**Outside the MVP:** analytics, social features, extra providers, Last.fm import, cloud sync, accounts, hosted backend.
+**Outside the MVP:** GitHub card style options, analytics, social features, extra providers, Last.fm import, cloud sync, accounts, hosted backend.
 
 ## Open Decisions
 
@@ -165,7 +174,7 @@ Confirm these with the user and record each one as an ADR. Don't assume an answe
 - GitHub music card: **decided 2026-12-03 to include it in the first release** (it shows the last 5 plays on the user's GitHub profile). Design agreed in [ADR 0007](docs/decisions/0007-github-music-card.md) (Proposed): render the existing SVG design in Java, push to the profile repo via the GitHub API at most every 10 minutes and only when changed, token in OS secure storage, off by default.
 - JPMS / `module-info.java` for jpackage (revisit in Phase 8)
 
-Settled (see `docs/decisions/`): the three-module layout and Kotlin DSL (0001), Java 21 + JavaFX 21 LTS (0002), SQLite + JDBC + Flyway (0003), the MIT license (0004), Web Scrobbler webhook delivery and auth (0005), the domain model, identity rules and database schema (0006), webhook receiver behaviour and settings (0008), JSON parsing with Jackson 3 (0009), and artwork download and caching (0010). Proposed: the GitHub music card (0007).
+Settled (see `docs/decisions/`): the three-module layout and Kotlin DSL (0001), Java 21 + JavaFX 21 LTS (0002), SQLite + JDBC + Flyway (0003), the MIT license (0004), Web Scrobbler webhook delivery and auth (0005), the domain model, identity rules and database schema (0006), webhook receiver behaviour and settings (0008), JSON parsing with Jackson 3 (0009), artwork download and caching (0010), and the desktop UI design (0011). Proposed: the GitHub music card (0007).
 
 ## Third-Party Rights
 
