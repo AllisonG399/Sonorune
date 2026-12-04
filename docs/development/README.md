@@ -53,6 +53,9 @@ If a song you played past its halfway point produced no `Received a 'scrobble' w
 - **Unit tests** (`core`) need nothing external.
 - **View models** (`app`) are tested as plain Java: JavaFX properties work without starting JavaFX or opening a window.
 - **Integration tests** (`infrastructure`, and `AppServices` in `app`) use free ports for HTTP and run against real SQLite files in a JUnit `@TempDir`, which is created fresh for each test and deleted afterwards. They never touch your real Sonorune data. `TestDatabase.migratedIn(dir)` gives a repository test a migrated, empty database.
+- **Failure paths are tested, not just the happy path:** a damaged or locked database, files that can't be written, a failed backup blocking an upgrade, plays that can't be saved, malformed or incomplete webhooks. Tests break things on purpose with temporary files and folders (for example, a folder where a file should be).
+- **Not unit-tested, on purpose:** JavaFX views and controllers, the AWT tray icon, and the startup wiring in `SonoruneApplication` and `Launcher`. Their logic lives in the view models and services, which are tested; they themselves need a real window. That is why `app` shows about 43% line coverage while `core` and `infrastructure` are above 90%. Also untested: situations this platform can't produce (SHA-256 missing, atomic moves unsupported, POSIX permissions on Windows), thread-interrupt handlers, and slow timeouts that would slow every build.
+- **Checking the window for real:** run a separate copy with its own data folder and port (see "Running the app" above), so your real history is never touched. Send it a real captured payload from `infrastructure/src/test/resources/webscrobbler/`, for example in PowerShell: `Invoke-WebRequest -Method Post -Uri <webhook URL from the window> -ContentType application/json -InFile infrastructure/src/test/resources/webscrobbler/scrobble.json`.
 
 ## Reports
 

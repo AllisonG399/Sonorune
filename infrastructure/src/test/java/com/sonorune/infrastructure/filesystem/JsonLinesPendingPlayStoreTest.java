@@ -142,6 +142,28 @@ class JsonLinesPendingPlayStoreTest {
     }
 
     @Test
+    void ignoresBlankLines() throws IOException {
+        JsonLinesPendingPlayStore store = store();
+        store.add(play("Hero", START));
+        Files.writeString(
+                file(), "\n   \n", StandardCharsets.UTF_8, java.nio.file.StandardOpenOption.APPEND);
+
+        assertThat(store.findAll()).containsExactly(play("Hero", START));
+    }
+
+    @Test
+    void reportsAFileThatCantBeRewrittenAndKeepsIt() throws IOException {
+        JsonLinesPendingPlayStore store = store();
+        store.add(play("Hero", START));
+        store.add(play("Chokehold", START));
+        Files.createDirectories(file().resolveSibling("pending-plays.jsonl.tmp")); // blocks it
+
+        assertThatThrownBy(() -> store.remove(List.of(play("Hero", START))))
+                .isInstanceOf(RepositoryException.class);
+        assertThat(store.findAll()).hasSize(2); // nothing lost
+    }
+
+    @Test
     void reportsAFileThatCantBeWritten() throws IOException {
         Files.createDirectories(file()); // a folder where the file should be
 

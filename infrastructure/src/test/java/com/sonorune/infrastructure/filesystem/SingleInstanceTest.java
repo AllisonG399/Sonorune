@@ -135,6 +135,20 @@ class SingleInstanceTest {
     }
 
     @Test
+    void reportsADataFolderThatCantBeCreated() throws Exception {
+        Path blocker = Files.writeString(dataDirectory.resolve("blocker"), "a file");
+
+        assertThatThrownBy(() -> SingleInstance.tryAcquire(blocker.resolve("Sonorune")))
+                .isInstanceOf(java.io.UncheckedIOException.class);
+    }
+
+    @Test
+    void reportsARequestThatCantBeWritten() {
+        assertThatThrownBy(() -> SingleInstance.requestShow(dataDirectory.resolve("missing")))
+                .isInstanceOf(java.io.UncheckedIOException.class);
+    }
+
+    @Test
     void rejectsMissingArguments() {
         assertThatThrownBy(() -> SingleInstance.tryAcquire(null))
                 .isInstanceOf(NullPointerException.class);
