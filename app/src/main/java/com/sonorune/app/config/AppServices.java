@@ -3,6 +3,7 @@ package com.sonorune.app.config;
 import com.sonorune.core.application.service.ArtworkService;
 import com.sonorune.core.application.service.ListeningEventProcessor;
 import com.sonorune.core.application.service.PlayListener;
+import com.sonorune.core.application.service.PlayRecorder;
 import com.sonorune.core.application.service.PlaybackTracker;
 import com.sonorune.core.application.usecase.GetNowPlaying;
 import com.sonorune.core.application.usecase.GetRecentPlays;
@@ -16,6 +17,7 @@ import com.sonorune.infrastructure.database.repository.JdbcListeningEventReposit
 import com.sonorune.infrastructure.database.repository.JdbcTrackRepository;
 import com.sonorune.infrastructure.filesystem.AppDataPaths;
 import com.sonorune.infrastructure.filesystem.BackgroundSettings;
+import com.sonorune.infrastructure.filesystem.JsonLinesPendingPlayStore;
 import com.sonorune.infrastructure.filesystem.SettingsStore;
 import com.sonorune.infrastructure.webscrobbler.adapter.WebScrobblerAdapter;
 import com.sonorune.infrastructure.webscrobbler.adapter.WebScrobblerSink;
@@ -30,6 +32,9 @@ import java.time.Clock;
 import java.util.List;
 import java.util.Objects;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.Executors;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.TimeUnit;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -43,6 +48,7 @@ import org.slf4j.LoggerFactory;
 public final class AppServices implements AutoCloseable {
 
     private static final Logger LOG = LoggerFactory.getLogger(AppServices.class);
+    private static final long RETRY_INTERVAL_MINUTES = 5;
 
     private final AppDataPaths paths;
     private final Clock clock = Clock.systemUTC();
@@ -51,6 +57,10 @@ public final class AppServices implements AutoCloseable {
     private final SqliteConnectionFactory database;
     private final JdbcListeningEventRepository events;
     private final List<PlayListener> playListeners = new CopyOnWriteArrayList<>();
+    // Saves plays that had to wait (M8); a daemon thread, so it never keeps the app alive.
+    private final ScheduledExecutorService retries =
+            Executors.newSingleThreadScheduledExecutor(
+                    Thread.ofPlatform().name("sonorune-retry").daemon().factory());
     private final Object lock = new Object();
     private WebhookReceiver receiver; // guarded by lock
 
@@ -170,8 +180,9 @@ public final class AppServices implements AutoCloseable {
 
     /**
      * Loads the settings, brings the database schema up to date, builds the processing chain
-     * (parser → adapter → processor → JDBC repositories, with artwork fetched after each new play),
-     * and starts the webhook receiver. Blocks while doing so.
+     * (parser → adapter → recorder → processor → JDBC repositories, with artwork fetched after each
+     * new play), saves plays that were kept waiting during an earlier run and schedules further
+     * retries every few minutes, and starts the webhook receiver. Blocks while doing so.
      *
      * @return the webhook URL to show the user; contains the secret token, so never log it
      * @throws IOException if the receiver's port is in use ({@link BindException}) or files can't
@@ -194,9 +205,18 @@ public final class AppServices implements AutoCloseable {
         processor.addListener(artwork);
         // Then the UI's listeners, so a new play's cover download is already queued.
         playListeners.forEach(processor::addListener);
+        // Never lose a scrobble (M8): a play the history can't take now is kept and saved later.
+        PlayRecorder recorder =
+                new PlayRecorder(processor, JsonLinesPendingPlayStore.inDataDirectoryOf(paths));
+        recorder.retryPending(); // plays kept during an earlier run
+        retries.scheduleWithFixedDelay(
+                recorder::retryPending,
+                RETRY_INTERVAL_MINUTES,
+                RETRY_INTERVAL_MINUTES,
+                TimeUnit.MINUTES);
         WebScrobblerSink sink =
                 new WebScrobblerSink(
-                        new WebScrobblerParser(), new WebScrobblerAdapter(), processor, playback);
+                        new WebScrobblerParser(), new WebScrobblerAdapter(), recorder, playback);
 
         WebhookReceiver created = new WebhookReceiver(settings, sink);
         created.start();
@@ -218,6 +238,7 @@ public final class AppServices implements AutoCloseable {
                 receiver = null;
             }
         }
+        retries.shutdownNow();
         artwork.close();
     }
 
