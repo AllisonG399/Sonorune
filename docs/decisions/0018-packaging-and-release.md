@@ -1,0 +1,55 @@
+# 0018 – Packaging and the first release
+
+- **Status:** Accepted
+- **Date:** 2026-12-04
+
+## Context
+
+M10 turns Sonorune into something people install, not run from source: an installer with a Start menu entry and desktop shortcut, Java included, and the first GitHub Release. CLAUDE.md planned `jpackage` (part of the JDK) and left open whether Sonorune needs Java modules (JPMS), whether it starts at login (deferred by ADR 0012), code signing, and third-party notices.
+
+`jpackage` in Java 21 builds an MSI installer with the WiX Toolset 3.x, which must be installed on the machine that builds it. It can't build for another operating system than the one it runs on. Sonorune keeps its data in `%LOCALAPPDATA%\Sonorune` (ADR 0003, `AppDataPaths`).
+
+## Decision
+
+**Installer**
+
+- **Windows only, as an MSI** built by `jpackage` (Java 21) with WiX Toolset 3.14 (decided by the maintainer, 2026-12-04). macOS and Linux packages can come later, built on their own systems by the release workflow; they aren't offered untested.
+- **Version 0.1.0**, the first public release. The version comes from `gradle.properties`; development builds are `x.y.z-SNAPSHOT`, and the installer uses the numeric `x.y.z`, as MSI requires.
+- **Per user, no administrator rights:** `--win-per-user-install`, installed to **`%LOCALAPPDATA%\Programs\Sonorune`** (`--install-dir Programs\Sonorune`). Not `jpackage`'s per-user default, `%LOCALAPPDATA%\Sonorune`, which is Sonorune's *data* folder: an uninstall removes the install folder, and the two must never be the same.
+- **Your data is never touched by installing, updating, or uninstalling.** The history, covers, settings, logs, backups, and pending plays stay in `%LOCALAPPDATA%\Sonorune`; the token stays in Credential Manager. Uninstalling leaves them; the README says how to delete them by hand.
+- **Updates:** a fixed upgrade code, `6696b4f3-9458-4f6c-b0b1-f6d8c889acb5`, so a newer installer replaces the installed version in place. It must never change.
+- **Shortcuts:** a Start menu entry in a "Sonorune" group and a desktop shortcut, with the logo as a Windows icon (`.ico`, 16 to 256 px).
+- **Metadata:** name "Sonorune", vendor "Allison Golden", the MIT license shown during installation, and a short description.
+
+**Runtime**
+
+- **No JPMS for now.** Sonorune stays on the class path, started by `Launcher` (which doesn't extend `Application`, so JavaFX loads from the class path). `jpackage` supports this fully. Modules would add work and risk for no user-visible gain; revisit only if a real need appears.
+- **A trimmed Java runtime:** `jlink` builds a runtime with only the JDK modules Sonorune needs, found with `jdeps` and listed in the build, so the installer stays small. JavaFX's Windows jars (with their native parts) ship on the class path.
+- **Plain Gradle tasks** run `jlink` and `jpackage` from the JDK; no packaging plugin is added.
+
+**Start at login** (completes ADR 0012)
+
+- A setting, **"Start Sonorune when I sign in to Windows"**, off by default. It writes a value named `Sonorune` under the user's `HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Run` key, pointing at the installed `Sonorune.exe`, and removes it when turned off. No administrator rights are needed. The registry is written through `jna-platform`, which is already bundled (ADR 0017).
+- Started at login with "Keep recording when the window is closed" on, Sonorune starts quietly in the system tray; otherwise it opens its window.
+- Only the installed app offers the setting; when run from source, it is shown as unavailable.
+
+**Third-party notices**
+
+- `THIRD-PARTY-NOTICES.md` lists every bundled library with its license and copyright notice, including JavaFX and the Java runtime (GPL 2 with the Classpath Exception) and the libraries of ADR 0017. A build task generates it from the libraries' metadata, so it stays correct when a version changes; it ships inside the installed app and is kept in the repository.
+
+**Code signing**
+
+- **Not for 0.1.0.** On first install, Windows SmartScreen may show "Windows protected your PC" with "More info → Run anyway"; the README says so plainly. Options for later: a free code-signing programme for open-source projects (for example SignPath Foundation) or a paid service.
+
+**Release**
+
+- A GitHub Actions workflow, started by pushing a version tag (`v0.1.0`), builds the MSI on a Windows runner (installing WiX there) and attaches it with its SHA-256 checksum to a **draft** GitHub Release. The maintainer reviews and publishes it; nothing becomes public by itself.
+- Releases come from `main`: the maintainer merges `develop` into `main` and tags it (`RELEASING.md`).
+
+## Consequences
+
+- Building an installer needs Windows and WiX Toolset 3.14; `./gradlew build` itself doesn't, so CI keeps working on Linux.
+- The installer includes a Java runtime (tens of megabytes); in return, users install nothing else.
+- Unsigned installers get a SmartScreen warning until signing is added.
+- The upgrade code and the install folder are permanent: changing either would break updates.
+- A `Run` registry value left behind by an uninstall (if the setting was on) points at a missing program; Windows ignores it. The README tells users to turn the setting off before uninstalling.
