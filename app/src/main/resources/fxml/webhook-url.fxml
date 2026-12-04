@@ -4,20 +4,25 @@
 <?import javafx.scene.control.Label?>
 <?import javafx.scene.control.TextField?>
 <?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.Region?>
 <?import javafx.scene.layout.VBox?>
 
-<!-- The collapsible Web Scrobbler setup section (ADR 0008, ADR 0011). -->
+<!-- The collapsible settings section (ADR 0008, 0011, 0012): the Web Scrobbler webhook URL and
+     running in the background. -->
 <VBox xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1"
       fx:controller="com.sonorune.app.ui.webhook.WebhookUrlController"
       styleClass="setup">
     <Button fx:id="toggleButton" onAction="#onToggle" styleClass="disclosure"
             maxWidth="Infinity"/>
     <VBox fx:id="details" styleClass="setup-details">
+        <Label text="Web Scrobbler" styleClass="setting-heading"/>
         <HBox styleClass="setup-url-row">
             <TextField fx:id="urlField" editable="false" HBox.hgrow="ALWAYS"
                        styleClass="webhook-url" promptText="Not available yet"/>
             <Button fx:id="copyButton" text="Copy" onAction="#onCopy"/>
         </HBox>
         <Label fx:id="statusLabel" wrapText="true" styleClass="webhook-status"/>
+        <Region styleClass="setting-divider"/>
+        <fx:include source="background.fxml"/>
     </VBox>
 </VBox>

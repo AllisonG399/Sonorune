@@ -13,23 +13,29 @@ Running in the background, with the window closed and an icon in the system tray
 
 **A setting, off by default**
 
-- `sonorune.properties` gets a `runInBackground` setting, default `false`. `SettingsStore` reads, repairs, and writes it like the other settings.
-- The setting is a checkbox in the window, "Keep recording when the window is closed", and it takes effect immediately, without a restart.
+- `sonorune.properties` gets three keys, read, repaired, and written by `SettingsStore` like the other settings (an invalid value falls back to its default):
+  - `background.enabled`: keep running in the tray when the window closes; default `false`
+  - `background.remindOnClose`: show the close notice; default `true`
+  - `background.trayHintShown`: the one-time tray notification was shown; default `false`
+- The setting is a checkbox, "Keep recording when the window is closed", in the window's collapsible **Settings** section (which also holds the Web Scrobbler URL). It takes effect immediately, without a restart, and is saved in the background.
 
 **When the setting is off** (the default)
 
 - Closing the window quits Sonorune, as before.
-- Before quitting, Sonorune shows a short notice: closing stops recording, and plays made while Sonorune is closed can't be recovered. The notice offers:
+- Before quitting, Sonorune shows a short notice, "Closing Sonorune stops recording": songs played while Sonorune is closed can't be added later. It offers:
+  - **Keep recording in the background** (the default button), which turns the setting on and hides the window
   - **Quit**
-  - **Keep running in the background**, which turns the setting on
-  - **Don't remind me again**
-- The notice doesn't appear when the system shuts down or the user logs out.
+  - a **Don't remind me again** checkbox, which applies to either button
+- Closing the notice itself, or pressing Escape, cancels: the window stays open.
+- Without a system tray, the notice offers only **Quit**.
+- The notice should not appear when the system shuts down or the user logs out. This depends on how JavaFX reports a logoff and is checked by hand in the M7 real-use check.
 
 **When the setting is on**
 
-- Closing the window hides it, and Sonorune keeps recording. A tray icon has the menu **Open Sonorune** and **Quit**.
+- Closing the window hides it, and Sonorune keeps recording. A tray icon (the logo, tooltip "Sonorune: recording") has the menu **Open Sonorune** and **Quit**; double-clicking it opens the window. The icon is shown only while the setting is on.
 - The first time the window is hidden, a one-time tray notification says that Sonorune is still recording and can be quit from the tray icon.
-- The tray uses `java.awt.SystemTray`, so no new dependency is added. Clicks on the tray menu (AWT thread) are passed to the JavaFX Application Thread with `Platform.runLater`.
+- The tray uses `java.awt.SystemTray`, so no new dependency is added. Clicks on the tray menu (AWT thread) are passed to the JavaFX Application Thread with `Platform.runLater`. Before quitting, the tray icon is removed and Sonorune waits for that, because a leftover icon would keep the AWT thread, and so the program, alive.
+- JavaFX's automatic exit when the last window closes is turned off (`Platform.setImplicitExit(false)`); Sonorune decides on every close request and quits explicitly.
 - Where no system tray is available, the checkbox is disabled with the explanation "Not available on this desktop", and closing quits.
 
 **Later (not in this decision)**

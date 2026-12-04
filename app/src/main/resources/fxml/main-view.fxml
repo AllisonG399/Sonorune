@@ -5,7 +5,7 @@
 <?import javafx.scene.layout.VBox?>
 
 <!-- The main window (ADR 0011): header, then the paper panels: now playing and recently played,
-     with the Web Scrobbler setup right below. -->
+     with the Settings section right below. -->
 <BorderPane xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1"
             styleClass="window">
     <top>

@@ -21,7 +21,7 @@ public final class WebhookUrlController {
 
     private final WebhookUrlViewModel viewModel;
 
-    static final String TITLE = "Web Scrobbler setup";
+    static final String TITLE = "Settings";
 
     @FXML private Button toggleButton;
     @FXML private VBox details;

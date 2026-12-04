@@ -1,6 +1,10 @@
 package com.sonorune.app;
 
 import com.sonorune.app.config.AppServices;
+import com.sonorune.app.ui.background.BackgroundController;
+import com.sonorune.app.ui.background.BackgroundViewModel;
+import com.sonorune.app.ui.background.CloseNotice;
+import com.sonorune.app.ui.background.SystemTrayIcon;
 import com.sonorune.app.ui.common.BackgroundRunner;
 import com.sonorune.app.ui.common.HeaderController;
 import com.sonorune.app.ui.common.ImageLoading;
@@ -13,6 +17,7 @@ import com.sonorune.app.ui.recentlyplayed.RecentlyPlayedViewModel;
 import com.sonorune.app.ui.recentlyplayed.RelativeTimeFormatter;
 import com.sonorune.app.ui.webhook.WebhookUrlController;
 import com.sonorune.app.ui.webhook.WebhookUrlViewModel;
+import com.sonorune.infrastructure.filesystem.BackgroundSettings;
 import java.io.IOException;
 import java.net.URI;
 import java.net.URL;
@@ -20,6 +25,7 @@ import java.time.Clock;
 import java.util.Objects;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 import javafx.application.Application;
 import javafx.application.Platform;
 import javafx.concurrent.Task;
@@ -38,6 +44,10 @@ import org.slf4j.LoggerFactory;
  * background thread, and its result reaches the window through the view models on the JavaFX
  * Application Thread. The list of recent plays is loaded once startup has brought the database up
  * to date, and again whenever a new play is saved.
+ *
+ * <p>Closing the window doesn't simply quit (ADR 0012): with "Keep recording when the window is
+ * closed" on, the window hides and Sonorune stays in the system tray; otherwise a notice first
+ * warns that recording stops. So JavaFX's automatic exit is off, and Sonorune quits explicitly.
  */
 public final class SonoruneApplication extends Application {
 
@@ -48,11 +58,15 @@ public final class SonoruneApplication extends Application {
     private static final double MIN_WIDTH = 400;
     private static final double MIN_HEIGHT = 560;
     private static final double ICON_SIZE = 256;
+    private static final String STILL_RECORDING_TITLE = "Sonorune is still recording";
+    private static final String STILL_RECORDING_TEXT =
+            "It keeps running here in the system tray. Open it or quit from this icon.";
 
     private final AppServices services = AppServices.forCurrentSystem();
     // One thread each: history reads stay in order, and a slow cover never delays the list.
     private final ExecutorService historyWorker = singleDaemonThread("sonorune-history");
     private final ExecutorService coverWorker = singleDaemonThread("sonorune-covers");
+    private final ExecutorService settingsWorker = singleDaemonThread("sonorune-settings");
 
     private final WebhookUrlViewModel webhookUrl = new WebhookUrlViewModel();
     private final RecentlyPlayedViewModel recentlyPlayed =
@@ -68,9 +82,21 @@ public final class SonoruneApplication extends Application {
                     recentlyPlayed.rows(),
                     services.artwork()::artworkFor,
                     BackgroundRunner.deliveringToFxThread(coverWorker));
+    private final BackgroundViewModel background =
+            new BackgroundViewModel(
+                    services::saveBackgroundSettings,
+                    BackgroundRunner.deliveringToFxThread(settingsWorker));
+    // Tray clicks arrive on the AWT event thread: hand them to the JavaFX thread.
+    private final SystemTrayIcon tray =
+            new SystemTrayIcon(
+                    () -> Platform.runLater(this::showWindow), () -> Platform.runLater(this::quit));
+
+    private Stage window;
 
     @Override
     public void start(Stage stage) throws IOException {
+        window = stage;
+        Platform.setImplicitExit(false); // hiding the window to the tray must not quit
         FXMLLoader loader = new FXMLLoader(resource("/fxml/main-view.fxml"));
         loader.setControllerFactory(this::createController);
         Parent root = loader.load();
@@ -90,6 +116,11 @@ public final class SonoruneApplication extends Application {
         Logo.load(ICON_SIZE)
                 .ifPresent(logo -> ImageLoading.whenLoaded(logo, stage.getIcons()::add));
         stage.setScene(scene);
+        stage.setOnCloseRequest(
+                event -> {
+                    event.consume(); // the decision is ours: hide, ask, or quit
+                    onCloseRequested();
+                });
         stage.show();
 
         // Live updates (Observer): each new play reloads the list; the now-playing panel follows
@@ -104,16 +135,99 @@ public final class SonoruneApplication extends Application {
                                 webhookUrl.open();
                             }
                         });
+        background.runInBackgroundProperty().addListener((observable, was, is) -> updateTray());
+        background.trayAvailableProperty().addListener((observable, was, is) -> updateTray());
+        loadBackgroundSettings();
         startServicesInBackground();
     }
 
-    /** Called by JavaFX when the last window closes. */
+    /** Called by JavaFX after {@link Platform#exit()}. */
     @Override
     public void stop() {
         services.close();
         historyWorker.shutdownNow();
         coverWorker.shutdownNow();
+        // Let a last settings save (for example "Don't remind me again") finish.
+        settingsWorker.shutdown();
+        try {
+            if (!settingsWorker.awaitTermination(2, TimeUnit.SECONDS)) {
+                LOG.warn("Saving the settings didn't finish within 2 seconds");
+            }
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
     }
+
+    private void onCloseRequested() {
+        switch (background.closeRequested()) {
+            case HIDE -> hideToTray();
+            case QUIT -> quit();
+            case ASK ->
+                    CloseNotice.ask(
+                                    window,
+                                    background.trayAvailableProperty().get(),
+                                    window.getScene().getStylesheets())
+                            .ifPresent(this::closeNoticeAnswered);
+        }
+    }
+
+    private void closeNoticeAnswered(CloseNotice.Answer answer) {
+        if (answer.decision() == CloseNotice.Decision.KEEP_RECORDING) {
+            background.keepRecordingChosen(answer.dontRemindAgain());
+            hideToTray();
+        } else {
+            background.quitChosen(answer.dontRemindAgain());
+            quit();
+        }
+    }
+
+    private void hideToTray() {
+        tray.show(); // already there in the normal case; makes sure the way back exists
+        window.hide();
+        if (background.takeTrayHint()) {
+            tray.notify(STILL_RECORDING_TITLE, STILL_RECORDING_TEXT);
+        }
+    }
+
+    private void showWindow() {
+        window.show();
+        window.setIconified(false);
+        window.toFront();
+    }
+
+    private void quit() {
+        try {
+            tray.hideAndWait(); // a tray icon left behind would keep the program running
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
+        Platform.exit();
+    }
+
+    private void updateTray() {
+        if (background.isRunningInBackground()) {
+            tray.show();
+        } else if (background.trayAvailableProperty().get()) {
+            tray.hide();
+        }
+    }
+
+    /** Reads the background settings and checks for a system tray, both off the JavaFX thread. */
+    private void loadBackgroundSettings() {
+        BackgroundRunner.deliveringToFxThread(settingsWorker)
+                .run(
+                        "Loading the background settings",
+                        () ->
+                                new LoadedBackground(
+                                        services.loadBackgroundSettings(),
+                                        SystemTrayIcon.isSupported()),
+                        loaded -> background.loaded(loaded.settings(), loaded.trayAvailable()),
+                        failure -> {
+                            // Already logged; the defaults stay: off, and closing asks first.
+                        });
+    }
+
+    private record LoadedBackground(BackgroundSettings settings, boolean trayAvailable) {}
 
     private void startServicesInBackground() {
         Task<URI> startup =
@@ -157,6 +271,9 @@ public final class SonoruneApplication extends Application {
         }
         if (type == WebhookUrlController.class) {
             return new WebhookUrlController(webhookUrl);
+        }
+        if (type == BackgroundController.class) {
+            return new BackgroundController(background);
         }
         throw new IllegalArgumentException("No controller registered for " + type.getName());
     }

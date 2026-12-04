@@ -27,7 +27,7 @@
     header-text: cream; /* the wordmark: large text, 3.1:1 on record-gray */
     ornament: cream; /* the double rule under the header */
     paper-bg: cream; /* the content and setup panels */
-    text: teal;
+    text-primary: teal;
     text-secondary: brown;
     panel-bg: teal; /* now playing */
     panel-text: cream;
