@@ -1,6 +1,6 @@
 # 0007 – GitHub music card
 
-- **Status:** Proposed (decisions agreed; implemented and accepted in M9)
+- **Status:** Accepted (implemented in M9; live on the maintainer's profile since 2026-12-04)
 - **Date:** 2026-12-03
 
 ## Context
@@ -52,6 +52,7 @@ On 2026-12-03 it was decided to include the card in the **first release**, not a
 **Cutover**
 
 - Once Sonorune's card works, the maintainer disables the Last.fm workflow in the profile repository, so the two don't overwrite each other's file.
+- *Done on 2026-12-04:* with a fine-grained token limited to the profile repository (Contents: read and write), Sonorune published the card ("🎵 Update currently listening") and it shows on the maintainer's profile. The file path stayed `assets/currently-listening.svg`, so the profile README needed no change.
 
 ## Consequences
 
