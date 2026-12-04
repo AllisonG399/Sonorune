@@ -22,6 +22,7 @@ import com.sonorune.app.ui.recentlyplayed.RelativeTimeFormatter;
 import com.sonorune.app.ui.webhook.WebhookUrlController;
 import com.sonorune.app.ui.webhook.WebhookUrlViewModel;
 import com.sonorune.infrastructure.filesystem.BackgroundSettings;
+import com.sonorune.infrastructure.filesystem.SingleInstance;
 import java.io.IOException;
 import java.net.URI;
 import java.net.URL;
@@ -98,7 +99,20 @@ public final class SonoruneApplication extends Application {
             new SystemTrayIcon(
                     () -> Platform.runLater(this::showWindow), () -> Platform.runLater(this::quit));
 
+    // Set by Launcher before JavaFX starts the application; null when started another way (an IDE).
+    private static volatile SingleInstance singleInstance;
+
     private Stage window;
+
+    /**
+     * Hands over the single-instance lock that {@link Launcher} acquired, so this application can
+     * answer a second launch by showing its window, and release the lock when it quits.
+     *
+     * @param instance the held lock, or null if there is none
+     */
+    static void useSingleInstance(SingleInstance instance) {
+        singleInstance = instance;
+    }
 
     @Override
     public void start(Stage stage) throws IOException {
@@ -156,6 +170,11 @@ public final class SonoruneApplication extends Application {
         background.runInBackgroundProperty().addListener((observable, was, is) -> updateTray());
         background.trayAvailableProperty().addListener((observable, was, is) -> updateTray());
         loadBackgroundSettings();
+        SingleInstance instance = singleInstance;
+        if (instance != null) {
+            // A second launch asks for the window: bring it back, even from the tray.
+            instance.onShowRequested(() -> Platform.runLater(this::showWindow));
+        }
         startServicesInBackground();
     }
 
@@ -163,6 +182,10 @@ public final class SonoruneApplication extends Application {
     @Override
     public void stop() {
         services.close();
+        SingleInstance instance = singleInstance;
+        if (instance != null) {
+            instance.close(); // after the receiver: a new Sonorune may start now
+        }
         historyWorker.shutdownNow();
         coverWorker.shutdownNow();
         // Let a last settings save (for example "Don't remind me again") finish.

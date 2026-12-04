@@ -229,9 +229,10 @@ public final class AppServices implements AutoCloseable {
      */
     public static String describeStartupFailure(Throwable failure) {
         if (failure instanceof BindException) {
-            return "The Web Scrobbler receiver couldn't start because its port is already in use."
-                    + " Is Sonorune already running? If not, change webhook.port in"
-                    + " sonorune.properties and restart.";
+            // Only one Sonorune runs at a time (SingleInstance), so another program has the port.
+            return "The Web Scrobbler receiver couldn't start because another program is using its"
+                    + " port. Change webhook.port in sonorune.properties, restart Sonorune, and"
+                    + " paste the new webhook URL into Web Scrobbler.";
         }
         return "Sonorune couldn't start the Web Scrobbler receiver. Plays won't be recorded until"
                 + " this is fixed. Settings → Open log folder has the details.";

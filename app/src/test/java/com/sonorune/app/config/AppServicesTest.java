@@ -185,7 +185,7 @@ class AppServicesTest {
     @Test
     void explainsAPortInUseWithoutRevealingTheToken() {
         assertThat(AppServices.describeStartupFailure(new BindException("Address already in use")))
-                .contains("already in use")
+                .contains("another program")
                 .contains("webhook.port");
         assertThat(AppServices.describeStartupFailure(new IllegalStateException("x")))
                 .contains("Open log folder");
