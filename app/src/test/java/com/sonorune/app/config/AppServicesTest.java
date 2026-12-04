@@ -83,6 +83,21 @@ class AppServicesTest {
     }
 
     @Test
+    void theUiUseCasesReadTheSavedPlaysAndThePlaybackState() throws Exception {
+        try (AppServices services = new AppServices(paths)) {
+            URI url = services.start();
+            post(url, SCROBBLE);
+            post(url, NOW_PLAYING);
+
+            assertThat(services.recentPlays().execute())
+                    .extracting(RecentPlay::trackTitle)
+                    .containsExactly("Tempo");
+            assertThat(services.nowPlaying().execute().orElseThrow().song().trackTitle())
+                    .isEqualTo("Juice");
+        }
+    }
+
+    @Test
     void closeStopsTheReceiver() throws Exception {
         URI url;
         try (AppServices services = new AppServices(paths)) {
