@@ -1,31 +1,399 @@
-.root-pane {
-    -fx-background-color: #121212;
+/*
+ * Sonorune's components (ADR 0011): clean, cozy, slightly retro. Colors come only from the
+ * role tokens in theme.css (window-bg, panel-bg, row-line, ...), never from hex values here. No shadows, glows, gradients, or pill shapes: corners stay at 8 px or less.
+ */
+
+.window {
+    -fx-background-color: window-bg;
 }
 
-.app-title {
-    -fx-text-fill: #f2f2f2;
-    -fx-font-size: 24px;
+/* --- Header: logo mark, Georgia wordmark, thin double rule --- */
+
+.header {
+    -fx-padding: 12 16 0 16; /* lines up with the paper panels */
+    -fx-spacing: 12;
 }
 
-/* Temporary webhook URL section (ADR 0008); replaced by the M7 design. */
-.webhook-section {
+.header-bar {
+    -fx-alignment: center-left;
+    -fx-spacing: 12;
+}
+
+.wordmark {
+    -fx-font-family: "Georgia";
+    -fx-font-weight: bold;
+    -fx-font-size: 32px;
+    -fx-text-fill: header-text;
+}
+
+.double-rule {
+    -fx-border-color: ornament transparent ornament transparent;
+    -fx-border-width: 1 0 1 0;
+    -fx-min-height: 4;
+    -fx-pref-height: 4;
+    -fx-max-height: 4;
+}
+
+/* The paper panels, stacked in one column with a gray gap between them. */
+.page {
+    -fx-spacing: 12;
+}
+
+/* The content sits on a cream "paper" panel inside the gray window. */
+.content {
+    -fx-background-color: paper-bg;
+    -fx-background-radius: 8;
     -fx-padding: 16;
-    -fx-background-color: #1e1e1e;
+    -fx-spacing: 20;
 }
 
-.section-title {
-    -fx-text-fill: #f2f2f2;
+/* Scrolling, only when the window is short: no frame, a thin flat thumb, no arrow buttons. */
+.content-scroll,
+.content-scroll > .viewport {
+    -fx-background-color: transparent;
+    -fx-background-insets: 0;
+    -fx-padding: 0;
+}
+
+.content-scroll {
+    -fx-padding: 16 16 12 16; /* the gray margin around the paper */
+}
+
+.content-scroll .scroll-bar:vertical {
+    -fx-background-color: transparent;
+    -fx-pref-width: 8;
+    -fx-padding: 2;
+}
+
+.content-scroll .scroll-bar .thumb {
+    -fx-background-color: scroll-thumb;
+    -fx-background-insets: 0;
+    -fx-background-radius: 3;
+}
+
+.content-scroll .scroll-bar .thumb:hover {
+    -fx-background-color: text-primary;
+}
+
+.content-scroll .scroll-bar .increment-button,
+.content-scroll .scroll-bar .decrement-button,
+.content-scroll .scroll-bar .increment-arrow,
+.content-scroll .scroll-bar .decrement-arrow {
+    -fx-padding: 0;
+    -fx-shape: "";
+    -fx-background-color: transparent;
+}
+
+/* --- Covers: record sleeves with a drawn placeholder --- */
+
+.cover {
+    -fx-background-color: cover-bg;
+    -fx-background-radius: 4;
+    -fx-border-color: edge;
+    -fx-border-width: 1;
+    -fx-border-radius: 4;
+}
+
+.cover-placeholder {
+    -fx-text-fill: cover-glyph;
+}
+
+/* --- Now playing --- */
+
+.now-playing {
+    -fx-background-color: panel-bg;
+    -fx-background-radius: 8;
+    -fx-padding: 16;
+    -fx-spacing: 16;
+    -fx-alignment: center-left;
+}
+
+.now-playing .cover {
+    -fx-background-color: panel-cover-bg; /* stands out from the panel */
+}
+
+.now-playing .cover-placeholder {
+    -fx-text-fill: panel-cover-glyph;
+}
+
+.now-playing-text {
+    -fx-spacing: 4;
+    -fx-alignment: center-left;
+}
+
+.now-playing-status {
+    -fx-spacing: 6;
+    -fx-alignment: center-left;
+}
+
+/* The dot only repeats the label's meaning; nobody depends on its color alone. */
+.now-playing-dot {
+    -fx-font-size: 11px;
+}
+
+.now-playing-dot:live {
+    -fx-text-fill: highlight;
+}
+
+.now-playing-dot:paused {
+    -fx-text-fill: panel-text-secondary;
+}
+
+.now-playing-label {
+    -fx-text-fill: panel-text-secondary;
+    -fx-font-size: 13px;
     -fx-font-weight: bold;
 }
 
+.now-playing-title {
+    -fx-text-fill: panel-text;
+    -fx-font-size: 22px;
+    -fx-font-weight: bold;
+}
+
+.now-playing-subtitle {
+    -fx-text-fill: panel-text-secondary;
+}
+
+/* --- Recently played --- */
+
+.section-heading {
+    -fx-text-fill: text-primary;
+    -fx-font-size: 17px;
+    -fx-font-weight: bold;
+    -fx-padding: 0 0 6 0;
+}
+
+.row {
+    -fx-alignment: center-left;
+    -fx-spacing: 12;
+    -fx-padding: 8 8 8 8;
+    -fx-border-color: transparent transparent row-line transparent;
+    -fx-border-width: 0 0 1 0;
+    /* A whole-pixel height keeps every line on an exact pixel, so none of them blurs. */
+    -fx-min-height: 66;
+    -fx-pref-height: 66;
+    -fx-max-height: 66;
+}
+
+.row:hover {
+    -fx-background-color: row-hover-bg;
+    -fx-background-radius: 4;
+}
+
+.row-text {
+    -fx-spacing: 2;
+}
+
+.row-title {
+    -fx-text-fill: text-primary;
+    -fx-font-size: 15px;
+    -fx-font-weight: bold;
+}
+
+.row-subtitle,
+.row-time {
+    -fx-text-fill: text-secondary;
+    -fx-font-size: 13px;
+}
+
+.list-message {
+    -fx-text-fill: text-secondary;
+    -fx-padding: 8 0 8 0;
+}
+
+.list-message:error {
+    -fx-text-fill: text-primary;
+}
+
+/* --- The Settings section: Web Scrobbler URL and background setting --- */
+
+.setup {
+    /* A second paper panel, right below the first. */
+    -fx-background-color: paper-bg;
+    -fx-background-radius: 8;
+    -fx-padding: 12 16 12 16;
+    -fx-spacing: 10;
+}
+
+.setup-details {
+    -fx-spacing: 8;
+}
+
+/* The section title doubles as the open/close button: plain text, no button look. */
+.button.disclosure {
+    -fx-background-color: transparent;
+    -fx-text-fill: text-primary;
+    -fx-font-weight: bold;
+    -fx-padding: 2 0 2 0;
+    -fx-alignment: center-left;
+}
+
+.button.disclosure:hover {
+    -fx-background-color: transparent;
+    -fx-underline: true;
+}
+
+.button.disclosure:focus-visible {
+    -fx-border-color: highlight;
+}
+
+.setup-url-row {
+    -fx-spacing: 8;
+}
+
 .webhook-url {
-    -fx-font-family: monospace;
+    -fx-font-family: "monospace";
+    -fx-font-size: 13px;
+    -fx-background-color: field-bg;
+    -fx-background-radius: 4;
+    -fx-border-color: edge;
+    -fx-border-radius: 4;
+    -fx-text-fill: text-primary;
+    -fx-prompt-text-fill: text-secondary;
+    -fx-padding: 6 8 6 8;
+}
+
+/* Focus outlines only for keyboard navigation (:focus-visible), not after a click or at start. */
+.webhook-url:focus-visible {
+    -fx-border-color: highlight;
 }
 
 .webhook-status {
-    -fx-text-fill: #b3b3b3;
+    -fx-text-fill: text-secondary;
+    -fx-font-size: 13px;
 }
 
 .webhook-status:error {
-    -fx-text-fill: #ff6b6b;
+    -fx-text-fill: text-primary;
+    -fx-font-weight: bold;
+}
+
+/* --- Buttons: plain rectangles; the one important action stands out --- */
+
+.button {
+    -fx-background-color: action-bg;
+    -fx-background-insets: 0;
+    -fx-background-radius: 4;
+    -fx-border-color: transparent;
+    -fx-border-radius: 4;
+    -fx-text-fill: action-text;
+    -fx-font-weight: bold;
+    -fx-padding: 6 14 6 14;
+    -fx-cursor: hand;
+}
+
+.button:hover {
+    -fx-background-color: action-hover-bg;
+}
+
+.button:focus-visible {
+    -fx-border-color: highlight;
+}
+
+.button:disabled {
+    -fx-opacity: 0.45;
+}
+
+/* --- Settings inside the settings section --- */
+
+.setting-heading {
+    -fx-text-fill: text-primary;
+    -fx-font-size: 13px;
+    -fx-font-weight: bold;
+}
+
+.setting-divider {
+    -fx-border-color: row-line transparent transparent transparent;
+    -fx-border-width: 1 0 0 0;
+    -fx-min-height: 1;
+    -fx-pref-height: 1;
+    -fx-max-height: 1;
+    -fx-padding: 4 0 0 0;
+}
+
+.setting {
+    -fx-spacing: 4;
+}
+
+.setting-note {
+    -fx-text-fill: text-secondary;
+    -fx-font-size: 13px;
+    -fx-padding: 0 0 0 26; /* lines up with the checkbox text */
+}
+
+/* --- Checkboxes: a flat square, teal when checked; no gradients --- */
+
+.check-box {
+    -fx-text-fill: text-primary;
+    -fx-label-padding: 0 0 0 8;
+}
+
+.check-box > .box {
+    -fx-background-color: edge, field-bg;
+    -fx-background-insets: 0, 1;
+    -fx-background-radius: 3, 2;
+    -fx-padding: 3;
+}
+
+.check-box:selected > .box {
+    -fx-background-color: text-primary;
+    -fx-background-insets: 0;
+    -fx-background-radius: 3;
+}
+
+.check-box > .box > .mark {
+    -fx-background-color: transparent;
+    -fx-padding: 5;
+}
+
+.check-box:selected > .box > .mark {
+    -fx-background-color: paper-bg;
+}
+
+.check-box:focus-visible > .box {
+    -fx-border-color: highlight;
+    -fx-border-radius: 3;
+}
+
+.check-box:disabled {
+    -fx-opacity: 0.55;
+}
+
+/* --- The close notice: one paper sheet --- */
+
+.notice {
+    -fx-background-color: paper-bg;
+    -fx-padding: 20;
+    -fx-spacing: 12;
+}
+
+.notice-heading {
+    -fx-text-fill: text-primary;
+    -fx-font-size: 17px;
+    -fx-font-weight: bold;
+}
+
+.notice-body {
+    -fx-text-fill: text-secondary;
+}
+
+.notice-buttons {
+    -fx-spacing: 8;
+    -fx-padding: 8 0 0 0;
+}
+
+/* A quieter button next to the main one: outlined, no fill. */
+.button.secondary {
+    -fx-background-color: transparent;
+    -fx-border-color: text-primary;
+    -fx-text-fill: text-primary;
+}
+
+.button.secondary:hover {
+    -fx-background-color: row-hover-bg;
+}
+
+.button.secondary:focus-visible {
+    -fx-border-color: highlight;
 }

@@ -19,7 +19,8 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * Reads and writes Sonorune's settings file, {@code sonorune.properties} (ADR 0008).
+ * Reads and writes Sonorune's settings file, {@code sonorune.properties}: the webhook settings (ADR
+ * 0008) and the background settings (ADR 0012).
  *
  * <p>The file is created on first use. A missing or invalid value is <em>repaired</em> instead of
  * failing: an invalid token is replaced with a new one, and an invalid port falls back to the
@@ -37,6 +38,9 @@ public final class SettingsStore {
 
     static final String TOKEN_KEY = "webhook.token";
     static final String PORT_KEY = "webhook.port";
+    static final String RUN_IN_BACKGROUND_KEY = "background.enabled";
+    static final String REMIND_ON_CLOSE_KEY = "background.remindOnClose";
+    static final String TRAY_HINT_SHOWN_KEY = "background.trayHintShown";
 
     private static final Logger LOG = LoggerFactory.getLogger(SettingsStore.class);
     private static final String HEADER =
@@ -146,6 +150,82 @@ public final class SettingsStore {
             LOG.info("Generated a new webhook token");
             return new WebhookSettings(token, current.port());
         }
+    }
+
+    /**
+     * Loads the background settings. A missing value takes its default; an invalid one (anything
+     * but {@code true} or {@code false}) is logged, replaced with its default, and saved.
+     *
+     * @return the settings; {@link BackgroundSettings#DEFAULTS} for a new installation
+     * @throws UncheckedIOException if the file can't be read or written
+     */
+    public BackgroundSettings loadBackgroundSettings() {
+        synchronized (lock) {
+            Properties properties = read();
+            BackgroundSettings defaults = BackgroundSettings.DEFAULTS;
+            boolean[] repaired = {false};
+            BackgroundSettings settings =
+                    new BackgroundSettings(
+                            flag(
+                                    properties,
+                                    RUN_IN_BACKGROUND_KEY,
+                                    defaults.runInBackground(),
+                                    repaired),
+                            flag(
+                                    properties,
+                                    REMIND_ON_CLOSE_KEY,
+                                    defaults.remindOnClose(),
+                                    repaired),
+                            flag(
+                                    properties,
+                                    TRAY_HINT_SHOWN_KEY,
+                                    defaults.trayHintShown(),
+                                    repaired));
+            if (repaired[0]) {
+                store(properties, settings);
+                write(properties);
+            }
+            return settings;
+        }
+    }
+
+    /**
+     * Saves the background settings, keeping every other setting as it is.
+     *
+     * @param settings the settings to save
+     * @throws NullPointerException if {@code settings} is null
+     * @throws UncheckedIOException if the file can't be read or written
+     */
+    public void saveBackgroundSettings(BackgroundSettings settings) {
+        Objects.requireNonNull(settings, "settings must not be null");
+        synchronized (lock) {
+            Properties properties = read();
+            store(properties, settings);
+            write(properties);
+        }
+    }
+
+    private static void store(Properties properties, BackgroundSettings settings) {
+        properties.setProperty(RUN_IN_BACKGROUND_KEY, Boolean.toString(settings.runInBackground()));
+        properties.setProperty(REMIND_ON_CLOSE_KEY, Boolean.toString(settings.remindOnClose()));
+        properties.setProperty(TRAY_HINT_SHOWN_KEY, Boolean.toString(settings.trayHintShown()));
+    }
+
+    private boolean flag(Properties properties, String key, boolean fallback, boolean[] repaired) {
+        String stored = properties.getProperty(key);
+        if (stored == null) {
+            return fallback;
+        }
+        String value = stored.strip();
+        if (value.equalsIgnoreCase("true")) {
+            return true;
+        }
+        if (value.equalsIgnoreCase("false")) {
+            return false;
+        }
+        LOG.warn("The setting {} in {} isn't true or false; using {}.", key, file, fallback);
+        repaired[0] = true;
+        return fallback;
     }
 
     private Properties read() {

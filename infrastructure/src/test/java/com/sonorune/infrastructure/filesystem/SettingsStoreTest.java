@@ -189,6 +189,68 @@ class SettingsStoreTest {
         assertThat(settings.toString()).doesNotContain(VALID_TOKEN).contains("47321");
     }
 
+    // --- background settings (ADR 0012) ---
+
+    @Test
+    void backgroundSettingsStartWithTheDefaults() {
+        assertThat(store.loadBackgroundSettings()).isEqualTo(BackgroundSettings.DEFAULTS);
+        assertThat(BackgroundSettings.DEFAULTS.runInBackground()).isFalse(); // off by default
+        assertThat(BackgroundSettings.DEFAULTS.remindOnClose()).isTrue();
+        assertThat(BackgroundSettings.DEFAULTS.trayHintShown()).isFalse();
+    }
+
+    @Test
+    void savedBackgroundSettingsSurviveARestart() {
+        BackgroundSettings changed =
+                BackgroundSettings.DEFAULTS
+                        .withRunInBackground(true)
+                        .withRemindOnClose(false)
+                        .withTrayHintShown();
+
+        store.saveBackgroundSettings(changed);
+
+        assertThat(new SettingsStore(file).loadBackgroundSettings()).isEqualTo(changed);
+    }
+
+    @Test
+    void savingBackgroundSettingsKeepsTheWebhookSettings() {
+        WebhookSettings webhook = store.loadWebhookSettings();
+
+        store.saveBackgroundSettings(BackgroundSettings.DEFAULTS.withRunInBackground(true));
+
+        WebhookSettings afterSave = new SettingsStore(file).loadWebhookSettings();
+        assertThat(afterSave.token().value()).isEqualTo(webhook.token().value());
+        assertThat(afterSave.port()).isEqualTo(webhook.port());
+    }
+
+    @Test
+    void readsBackgroundValuesWrittenByHandIgnoringCaseAndWhitespace() throws IOException {
+        write("background.enabled =  TRUE\nbackground.remindOnClose=False\n");
+
+        BackgroundSettings settings = store.loadBackgroundSettings();
+
+        assertThat(settings.runInBackground()).isTrue();
+        assertThat(settings.remindOnClose()).isFalse();
+        assertThat(settings.trayHintShown()).isFalse();
+    }
+
+    @Test
+    void repairsAnInvalidBackgroundValueWithItsDefaultAndSavesIt() throws IOException {
+        write("background.enabled=yes please\nbackground.remindOnClose=false\n");
+
+        BackgroundSettings settings = store.loadBackgroundSettings();
+
+        assertThat(settings.runInBackground()).isFalse();
+        assertThat(settings.remindOnClose()).isFalse(); // the valid value is kept
+        assertThat(stored().getProperty(SettingsStore.RUN_IN_BACKGROUND_KEY)).isEqualTo("false");
+    }
+
+    @Test
+    void rejectsMissingBackgroundSettings() {
+        assertThatThrownBy(() -> store.saveBackgroundSettings(null))
+                .isInstanceOf(NullPointerException.class);
+    }
+
     // --- helpers ---
 
     private void write(String content) throws IOException {

@@ -8,8 +8,14 @@ import javafx.beans.property.ReadOnlyStringProperty;
 import javafx.beans.property.ReadOnlyStringWrapper;
 
 /**
- * The state of the "webhook URL" section of the main window (ADR 0008): the URL to paste into Web
- * Scrobbler, a status line, and whether copying is possible.
+ * The state of the "Settings" section of the main window (ADR 0008, ADR 0011): the Web Scrobbler
+ * URL to paste into Web Scrobbler, a status line, whether copying is possible, and whether the
+ * section is open. The section also holds the background setting (ADR 0012), which has its own view
+ * model.
+ *
+ * <p>The section starts closed. It opens by itself when the receiver can't start and, through
+ * {@link #open()}, on first start, when there is no history yet. It never closes by itself, so the
+ * window doesn't jump around while someone is using it; only the user closes it.
  *
  * <p>MVVM: the controller binds its controls to these read-only properties and never decides
  * anything itself. Updates must happen on the JavaFX Application Thread, like any property bound to
@@ -27,6 +33,7 @@ public final class WebhookUrlViewModel {
     private final ReadOnlyStringWrapper status = new ReadOnlyStringWrapper(STARTING);
     private final ReadOnlyBooleanWrapper copyDisabled = new ReadOnlyBooleanWrapper(true);
     private final ReadOnlyBooleanWrapper failed = new ReadOnlyBooleanWrapper(false);
+    private final ReadOnlyBooleanWrapper expanded = new ReadOnlyBooleanWrapper(false);
 
     /**
      * Shows the receiver's URL, ready to copy.
@@ -50,6 +57,17 @@ public final class WebhookUrlViewModel {
         status.set(Objects.requireNonNull(message, "message must not be null"));
         copyDisabled.set(true);
         failed.set(true);
+        expanded.set(true); // a problem needs to be seen
+    }
+
+    /** Opens the section, for example on first start, when the URL still has to be set up. */
+    public void open() {
+        expanded.set(true);
+    }
+
+    /** Opens the section if it is closed, and closes it if it is open: the user's click. */
+    public void toggle() {
+        expanded.set(!expanded.get());
     }
 
     /**
@@ -79,6 +97,11 @@ public final class WebhookUrlViewModel {
     /** Whether the Copy button should be disabled. */
     public ReadOnlyBooleanProperty copyDisabledProperty() {
         return copyDisabled.getReadOnlyProperty();
+    }
+
+    /** Whether the section is open, showing the URL and status. */
+    public ReadOnlyBooleanProperty expandedProperty() {
+        return expanded.getReadOnlyProperty();
     }
 
     /** Whether the receiver failed to start, for styling the status as an error. */

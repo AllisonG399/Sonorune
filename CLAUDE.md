@@ -15,7 +15,8 @@ Guidance for Claude Code when working in this repository.
 ## Current Status
 
 - Phase 1 (Project Foundation, M1) is complete: Gradle multi-module build, package layout, the JavaFX entry point and window, Spotless, SpotBugs, JaCoCo, CI, Dependabot, the [architecture overview](docs/architecture/overview.md), ADRs 0001–0004, and the community files.
-- The Web Scrobbler localhost spike is done: delivery to `127.0.0.1` works and the auth mechanism is decided ([ADR 0005](docs/decisions/0005-webscrobbler-webhook-delivery-and-auth.md), [integration guide](docs/integrations/web-scrobbler.md)). M2 (domain models, repository ports, and the schema in [ADR 0006](docs/decisions/0006-domain-model-and-schema.md)) is merged. M3 (SQLite persistence: the `V1` migration, `AppDataPaths`, `SqliteConnectionFactory`, `DatabaseMigrator`, and JDBC repositories for all four ports) is merged. M4 (the webhook receiver per [ADR 0008](docs/decisions/0008-webhook-receiver-behaviour.md), wired into the app with the URL section in `ui.webhook`) is merged. M5 (event processing: Jackson 3 parsing per ADR 0009, `WebScrobblerAdapter`, `ListeningEventProcessor`, `PlaybackTracker`, `PlayListener`, and `WebScrobblerSink`, wired in `AppServices`) is merged, verified end to end with real plays. The backend works: plays are received, deduplicated, and saved. M6 (artwork per [ADR 0010](docs/decisions/0010-artwork-download-and-cache.md): `HttpArtworkProvider` with an allowlist and limits, `FileArtworkCache`, and `ArtworkService` as a `PlayListener`, exposed as `AppServices.artwork()`) is complete on `feat/artwork`, verified with a real play: a complete 544×544 JPEG was cached once for three plays. Covers of plays saved before M6 are fetched when the UI asks for them (M7). Next: M7, `feat/recently-played-ui`.
+- The Web Scrobbler localhost spike and M2–M6 are merged: the backend receives, deduplicates, and saves plays, and caches their covers.
+- M7 (the desktop window) is complete on `feat/recently-played-ui` and verified in real use (2026-12-04): the now-playing panel and the five most recent plays with covers ([ADR 0011](docs/decisions/0011-desktop-ui-design.md)), live updates, the collapsible Settings section, and running in the background with a tray icon ([ADR 0012](docs/decisions/0012-background-operation.md)). Next: M8 (reliability), then M9 (the GitHub card).
 - Work through phases and milestones in order. Finish and validate each milestone before starting unrelated features.
 
 ## Tech Stack
@@ -95,7 +96,7 @@ Web Scrobbler → `POST http://127.0.0.1:<port>/webhook/webscrobbler/<token>` �
 - **Auth:** a random 128-bit token in the URL path (constant-time compare, wrong token → 404), plus rejecting any non-extension `Origin`. Never log the token.
 - **Reply timing (ADR 0008):** a `scrobble` is saved to SQLite *before* replying: 200 if saved or a duplicate, 500 if the save failed, 200 (logged) for unusable metadata. `nowplaying`/`paused`/`resumedplaying` update memory and get 200 immediately; unknown events get 200; malformed JSON gets 400. **Never download artwork or publish the card before responding.**
 - Settings live in `sonorune.properties` in the data folder (`java.util.Properties`, written atomically). The webhook URL is shown in the main window with a Copy button, never in logs.
-- **Web Scrobbler never retries.** A validated `scrobble` must be persisted, never dropped by downstream failures. Plays made while Sonorune isn't running are lost.
+- **Web Scrobbler never retries.** A validated `scrobble` must be persisted, never dropped by downstream failures. Plays made while Sonorune isn't running are lost; the "Keep recording when the window is closed" setting (`background.enabled`, ADR 0012, off by default) keeps it recording in the system tray. With it off, closing first shows a notice that recording stops.
 - The first `nowplaying` after a track change mixes two songs' metadata. Only the latest playback event (by `time`) counts, and it's never persisted: `PlaybackTracker` keeps it in memory and expires it after the song's duration (or 10 minutes) without news.
 - `PlayListener`s (Observer) are told about each new play on the webhook thread, before the reply: they must return quickly and hand real work to another thread.
 - Always decode bodies as UTF-8; there's no charset in `Content-Type`.
@@ -108,6 +109,16 @@ Web Scrobbler → `POST http://127.0.0.1:<port>/webhook/webscrobbler/<token>` �
 - Store credentials (future GitHub token) in OS secure storage only. Never put them in plaintext config or `java.util.prefs`, and never write them to logs or exception messages.
 - Privacy: no telemetry, no accounts, no central server. Never publish anything without the user explicitly configuring it.
 - Never commit secrets, local `.db` files, cached artwork, or build output.
+
+## UI design (ADR 0011)
+
+- **Unique, clean, and cozy** (warm, plants, reading with music, slightly retro), as clean as YouTube Music or Last.fm. It must not look AI-generated or generic. The GitHub card keeps its own layout but uses the same six colors and the logo (ADR 0007, M9).
+- **Six colors only**, from the logo: `#97867f` record gray (window), `#f6f2e7` cream (paper panels, text on teal), `#273a3e` teal (now-playing panel, main text, Copy), `#56453b` brown (secondary text), `#e0c0b1` peach (row lines, hover, text on teal), `#b06419` orange (live dot and focus only). No dark brown, no green.
+- Content sits on cream "paper" panels inside the gray window, because no palette color is readable as small text on the gray (max 3.4:1). Only the large wordmark sits on the gray.
+- `app.css` uses only **role** tokens (`window-bg`, `paper-bg`, `text`, `panel-bg`, `row-line`, ...); `theme.css` maps roles to the six colors. Never put a hex value in `app.css`.
+- Platform sans-serif (Segoe UI/Arial) everywhere; Georgia bold only for the "Sonorune" wordmark. Bold sentence-case headings. One column; rows separated by thin 1 px lines at a fixed whole-pixel height; 48 px covers in rows, about 140 px for now playing. Record-sleeve covers (4 px radius, hairline edge) and a thin double rule under the header.
+- **Never:** neon, glows or drop shadows; glass, blur or gradients; bento or card grids; pill shapes (radius ≤ 8 px); emoji or icon libraries; marketing copy; decorative animation.
+- Copy is plain and specific. Empty, loading, and error states are designed, never blank.
 
 ## Threading
 
@@ -151,21 +162,20 @@ Always use the wrapper. On Windows, `gradlew.bat` works from PowerShell and `./g
 2. **Domain + DB (M2–M3):** models, ports, schema, Flyway, JDBC repos, integration tests.
 3. **Web Scrobbler (M4–M5):** localhost proof of concept, auth, parsing, normalization, nowplaying vs. scrobble, dedup, persistence.
 4. **Artwork (M6):** extract the URL, validate, download, filesystem cache, placeholder fallback.
-5. **UI (M7):** design system, layout, Recently Played (5), loading, empty, and error states, auto-refresh.
+5. **UI (M7):** design system, layout, Recently Played (5), loading, empty, and error states, auto-refresh. Then the background setting and tray icon (ADR 0012).
 6. **Reliability (M8):** error handling, dedup, tests.
 7. **GitHub card (M9, in the first release):** GitHub music-card SVG of the last 5 plays, secure credentials. More providers stay post-MVP.
 8. **Release (M10):** jpackage installers, docs, GitHub Releases.
 
-**Outside the MVP:** analytics, social features, extra providers, Last.fm import, cloud sync, accounts, hosted backend.
+**Outside the MVP:** GitHub card style options, analytics, social features, extra providers, Last.fm import, cloud sync, accounts, hosted backend.
 
 ## Open Decisions
 
 Confirm these with the user and record each one as an ADR. Don't assume an answer.
-- Background/system-tray operation in the first release? (More important now: Web Scrobbler doesn't resend plays missed while Sonorune is closed.)
-- GitHub music card: **decided 2026-12-03 to include it in the first release** (it shows the last 5 plays on the user's GitHub profile). Design agreed in [ADR 0007](docs/decisions/0007-github-music-card.md) (Proposed): render the existing SVG design in Java, push to the profile repo via the GitHub API at most every 10 minutes and only when changed, token in OS secure storage, off by default.
+- GitHub music card: **decided 2026-12-03 to include it in the first release** (it shows the last 5 plays on the user's GitHub profile). **Decided 2026-12-04:** keep its layout, but use the app's six colors and show the Sonorune logo instead of the "AG" initials (ADR 0007); the exact color mapping is agreed with a preview in M9. Design agreed in [ADR 0007](docs/decisions/0007-github-music-card.md) (Proposed): render the existing SVG design in Java, push to the profile repo via the GitHub API at most every 10 minutes and only when changed, token in OS secure storage, off by default.
 - JPMS / `module-info.java` for jpackage (revisit in Phase 8)
 
-Settled (see `docs/decisions/`): the three-module layout and Kotlin DSL (0001), Java 21 + JavaFX 21 LTS (0002), SQLite + JDBC + Flyway (0003), the MIT license (0004), Web Scrobbler webhook delivery and auth (0005), the domain model, identity rules and database schema (0006), webhook receiver behaviour and settings (0008), JSON parsing with Jackson 3 (0009), and artwork download and caching (0010). Proposed: the GitHub music card (0007).
+Settled (see `docs/decisions/`): the three-module layout and Kotlin DSL (0001), Java 21 + JavaFX 21 LTS (0002), SQLite + JDBC + Flyway (0003), the MIT license (0004), Web Scrobbler webhook delivery and auth (0005), the domain model, identity rules and database schema (0006), webhook receiver behaviour and settings (0008), JSON parsing with Jackson 3 (0009), artwork download and caching (0010), the desktop UI design (0011), and running in the background as an opt-in setting with a tray icon, start at login later (0012). Proposed: the GitHub music card (0007).
 
 ## Third-Party Rights
 

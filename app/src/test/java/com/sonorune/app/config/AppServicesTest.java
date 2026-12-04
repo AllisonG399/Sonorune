@@ -9,6 +9,7 @@ import com.sonorune.infrastructure.artwork.cache.FileArtworkCache;
 import com.sonorune.infrastructure.database.configuration.SqliteConnectionFactory;
 import com.sonorune.infrastructure.database.repository.JdbcListeningEventRepository;
 import com.sonorune.infrastructure.filesystem.AppDataPaths;
+import com.sonorune.infrastructure.filesystem.BackgroundSettings;
 import com.sonorune.infrastructure.filesystem.SettingsStore;
 import java.io.IOException;
 import java.net.BindException;
@@ -23,6 +24,7 @@ import java.nio.file.Path;
 import java.time.Clock;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CopyOnWriteArrayList;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -79,6 +81,60 @@ class AppServicesTest {
             assertThat(saved).extracting(RecentPlay::trackTitle).containsExactly("Tempo");
             assertThat(services.playback().current().orElseThrow().song().trackTitle())
                     .isEqualTo("Juice");
+        }
+    }
+
+    @Test
+    void theUiUseCasesReadTheSavedPlaysAndThePlaybackState() throws Exception {
+        try (AppServices services = new AppServices(paths)) {
+            URI url = services.start();
+            post(url, SCROBBLE);
+            post(url, NOW_PLAYING);
+
+            assertThat(services.recentPlays().execute())
+                    .extracting(RecentPlay::trackTitle)
+                    .containsExactly("Tempo");
+            assertThat(services.nowPlaying().execute().orElseThrow().song().trackTitle())
+                    .isEqualTo("Juice");
+        }
+    }
+
+    @Test
+    void tellsRegisteredListenersAboutEachNewPlay() throws Exception {
+        try (AppServices services = new AppServices(paths)) {
+            List<String> told = new CopyOnWriteArrayList<>();
+            services.addPlayListener(play -> told.add(play.trackTitle()));
+            URI url = services.start();
+
+            post(url, SCROBBLE);
+            post(url, SCROBBLE); // a duplicate delivery: saved once, told once
+
+            assertThat(told).containsExactly("Tempo");
+        }
+    }
+
+    @Test
+    void refusesListenersAfterStart() throws Exception {
+        try (AppServices services = new AppServices(paths)) {
+            services.start();
+
+            assertThatThrownBy(() -> services.addPlayListener(play -> {}))
+                    .isInstanceOf(IllegalStateException.class);
+        }
+    }
+
+    @Test
+    void savesAndLoadsTheBackgroundSettingsNextToTheWebhookSettings() throws Exception {
+        try (AppServices services = new AppServices(paths)) {
+            URI url = services.start();
+            assertThat(services.loadBackgroundSettings()).isEqualTo(BackgroundSettings.DEFAULTS);
+
+            services.saveBackgroundSettings(BackgroundSettings.DEFAULTS.withRunInBackground(true));
+
+            try (AppServices afterRestart = new AppServices(paths)) {
+                assertThat(afterRestart.loadBackgroundSettings().runInBackground()).isTrue();
+            }
+            assertThat(post(url)).isEqualTo(200); // the webhook token was kept
         }
     }
 
