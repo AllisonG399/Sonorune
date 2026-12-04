@@ -85,6 +85,46 @@ class TrackTest {
     }
 
     @Test
+    void withDurationIfAbsentSetsOnlyTheFirstDuration() {
+        Track withoutDuration = Track.of(ID, "The Fool", ARTIST_ID);
+
+        Track first = withoutDuration.withDurationIfAbsent(Duration.ofSeconds(200));
+        Track later = first.withDurationIfAbsent(Duration.ofSeconds(999));
+
+        assertThat(first.duration()).contains(Duration.ofSeconds(200));
+        assertThat(later).isSameAs(first);
+        assertThat(withoutDuration.duration()).isEmpty(); // the original is unchanged
+    }
+
+    @Test
+    void withDurationIfAbsentStillRejectsANonPositiveDuration() {
+        Track track = Track.of(ID, "The Fool", ARTIST_ID);
+
+        assertThatThrownBy(() -> track.withDurationIfAbsent(Duration.ZERO))
+                .isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
+    void withArtworkUrlIfAbsentSetsOnlyTheFirstUrl() {
+        URI other = URI.create("https://lastfm-img.freetls.fastly.net/i/u/300x300/other.png");
+        Track withoutArtwork = Track.of(ID, "The Fool", ARTIST_ID);
+
+        Track first = withoutArtwork.withArtworkUrlIfAbsent(ARTWORK);
+        Track later = first.withArtworkUrlIfAbsent(other);
+
+        assertThat(first.artworkUrl()).contains(ARTWORK);
+        assertThat(later).isSameAs(first);
+    }
+
+    @Test
+    void withArtworkUrlIfAbsentStillRequiresHttps() {
+        Track track = Track.of(ID, "The Fool", ARTIST_ID);
+
+        assertThatThrownBy(() -> track.withArtworkUrlIfAbsent(URI.create("http://a/b.png")))
+                .isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
     void withAlbumIfAbsentRejectsNull() {
         Track track = Track.of(ID, "The Monster", ARTIST_ID);
 

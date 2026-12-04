@@ -3,6 +3,9 @@ package com.sonorune.app.config;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.sonorune.core.domain.model.RecentPlay;
+import com.sonorune.infrastructure.database.configuration.SqliteConnectionFactory;
+import com.sonorune.infrastructure.database.repository.JdbcListeningEventRepository;
 import com.sonorune.infrastructure.filesystem.AppDataPaths;
 import com.sonorune.infrastructure.filesystem.SettingsStore;
 import java.io.IOException;
@@ -15,6 +18,8 @@ import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Clock;
+import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -57,6 +62,25 @@ class AppServicesTest {
     }
 
     @Test
+    void aScrobbleSentToTheUrlIsSavedAndNowPlayingIsTracked() throws Exception {
+        try (AppServices services = new AppServices(paths)) {
+            URI url = services.start();
+
+            assertThat(post(url, SCROBBLE)).isEqualTo(200);
+            assertThat(post(url, NOW_PLAYING)).isEqualTo(200);
+
+            List<RecentPlay> saved =
+                    new JdbcListeningEventRepository(
+                                    new SqliteConnectionFactory(paths.databaseFile()),
+                                    Clock.systemUTC())
+                            .findMostRecent(5);
+            assertThat(saved).extracting(RecentPlay::trackTitle).containsExactly("Tempo");
+            assertThat(services.playback().current().orElseThrow().song().trackTitle())
+                    .isEqualTo("Juice");
+        }
+    }
+
+    @Test
     void closeStopsTheReceiver() throws Exception {
         URI url;
         try (AppServices services = new AppServices(paths)) {
@@ -90,11 +114,24 @@ class AppServicesTest {
                 .contains("see the log");
     }
 
+    private static final String SCROBBLE =
+            "{\"eventName\":\"scrobble\",\"time\":1796318304889,\"data\":{\"song\":{"
+                    + "\"processed\":{\"track\":\"Tempo\",\"artist\":\"Lizzo\"},"
+                    + "\"metadata\":{\"startTimestamp\":1796318100}}}}";
+    private static final String NOW_PLAYING =
+            "{\"eventName\":\"nowplaying\",\"time\":1796318400000,\"data\":{\"song\":{"
+                    + "\"processed\":{\"track\":\"Juice\",\"artist\":\"Lizzo\"},"
+                    + "\"metadata\":{\"startTimestamp\":1796318399}}}}";
+
     private static int post(URI url) throws IOException, InterruptedException {
+        return post(url, "{\"eventName\":\"nowplaying\"}");
+    }
+
+    private static int post(URI url, String body) throws IOException, InterruptedException {
         HttpRequest request =
                 HttpRequest.newBuilder(url)
                         .header("Origin", "chrome-extension://test")
-                        .POST(HttpRequest.BodyPublishers.ofString("{\"eventName\":\"nowplaying\"}"))
+                        .POST(HttpRequest.BodyPublishers.ofString(body))
                         .build();
         return HttpClient.newHttpClient()
                 .send(request, HttpResponse.BodyHandlers.discarding())
