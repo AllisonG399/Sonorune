@@ -129,6 +129,14 @@ class AppDataPathsTest {
                 .isEqualTo(paths.dataDirectory().resolve("pending-plays.jsonl"));
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {"Windows 11", "Mac OS X", "Linux"})
+    void backupsAreInsideTheDataDirectory(String osName) {
+        AppDataPaths paths = new AppDataPaths(osName, Map.of(), HOME);
+
+        assertThat(paths.backupDirectory()).isEqualTo(paths.dataDirectory().resolve("backups"));
+    }
+
     @Test
     void forCurrentSystemReturnsAnAbsoluteDirectory() {
         // Smoke test with the real machine's values; the exact path depends on the OS.
