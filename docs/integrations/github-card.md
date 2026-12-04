@@ -1,0 +1,66 @@
+# The GitHub music card
+
+Sonorune renders the music card for the maintainer's GitHub profile and publishes it there ([ADR 0007](../decisions/0007-github-music-card.md), M9). This page records the **original** card's layout, taken from the Node.js script (`scripts/generate-lastfm-card.js` in the profile repository) and its output (`assets/currently-listening.svg`). Since 2026-12-04 the card is redesigned to look like Sonorune (ADR 0007), so this is the reference for what it shows (content, sizes, text limits, escaping, profile constraints), not for how it looks. The new design is added below once it is agreed from the previews.
+
+## Canvas
+
+- SVG, `width="900" height="620" viewBox="0 0 900 620"`.
+- **Frame:** `rect x=4 y=4 width=892 height=612 rx=28`, filled with the *frame* color, stroke *border* 3 px.
+- **Inner surface:** `rect x=24 y=24 width=852 height=572 rx=20`, filled with the *surface* color.
+
+## Top section: the current or latest song
+
+| Element | Position and style | Content |
+|---|---|---|
+| Cover | `image x=55 y=55 220×220`, `preserveAspectRatio="xMidYMid slice"`, clipped by `clipPath#albumClip` (`rect 55,55 220×220 rx=18`) | The cover as a base64 `data:` URI |
+| Cover placeholder | `rect 55,55 220×220 rx=18` in the *placeholder* color, plus `text "♫"` at `x=165 y=180`, `text-anchor=middle`, Georgia 48, in the *surface* color | Shown when there is no cover |
+| Vertical divider | `line x=310 y=55 → 275`, *border*, 2 px | |
+| Heading | `x=350 y=82`, Arial/Helvetica/sans-serif 17, bold, `letter-spacing=2`, *accent* | `♫ CURRENTLY LISTENING` |
+| Title | `x=350 y=145`, Georgia/serif 31, bold, *text* | Song title, at most 34 characters |
+| Artist | `x=350 y=180`, sans-serif 20, *artist* color | Artist, at most 30 characters |
+| Album | `x=350 y=210`, sans-serif 15, *muted*; left out when unknown | Album, at most 32 characters |
+| Status | `x=350 y=252`, sans-serif 14, weight 600, *accent* | `● Listening now` or `✦ Recently played` |
+| Signature | was `text "AG"` at `x=850 y=585`, `text-anchor=end`, Georgia 24 italic bold, *placeholder* color, opacity 0.65 | Becomes the Sonorune logo at the same corner (size and opacity agreed in the preview) |
+
+## Bottom section: recently played
+
+| Element | Position and style | Content |
+|---|---|---|
+| Divider | `line x=70 → 830 y=315`, *border*, 2 px | |
+| Heading | `x=70 y=355`, sans-serif 16, bold, `letter-spacing=1.5`, *accent* | `♫ RECENTLY PLAYED` |
+| Rows (up to 5) | baseline `y = 395 + 39 × index` (395, 434, 473, 512, 551) | One per play, newest first, without the song shown on top |
+| ↳ Number | `x=70`, sans-serif 13, bold, *accent* | `01` … `05` |
+| ↳ Title | `x=110`, sans-serif 14, weight 600, *text* | At most 34 characters |
+| ↳ Artist | `x=500`, sans-serif 14, *muted* | At most 25 characters |
+| ↳ Rule | `line x=70 → 830 y = row + 14`, *border*, 1 px, opacity 0.65 | |
+| ↳ Link | the number, title, and artist are wrapped in one `<a href=… target="_blank">` | YouTube Music search for "title artist" (was the Last.fm page) |
+
+## Text rules
+
+- **Truncation:** longer text is cut to `max − 3` characters plus `...`. Sonorune counts Unicode code points rather than UTF-16 units, so an emoji or other character outside the basic range is never cut in half.
+- **Escaping:** `&`, `<`, `>`, `"`, and `'` are escaped in all text and attribute values. Song details come from web pages, so this prevents broken or injected markup.
+- **Which songs** (`BuildMusicCard`, M9): the top shows the song playing now ("Listening now", or "Paused") if there is one, otherwise the most recent play ("Last played"). The list shows the five most recent plays without the one on top. A live song that Web Scrobbler has already saved (it scrobbles halfway through) isn't listed twice; an earlier play of the same song is a different play and stays. A closed tab stops counting as live once the song's duration has passed (ADR 0007).
+
+## Colors
+
+The original script used nine named colors. The Java renderer keeps the same *roles* and maps them to the app's six colors (ADR 0011). The mapping is agreed with the maintainer from a rendered preview (M9, step 4); this table records the original for reference.
+
+| Role | Original | Used for |
+|---|---|---|
+| frame (`background`) | `#4c4c34` | Outer card |
+| surface | `#f6f3f1` | Inner panel; the ♫ in the placeholder |
+| border | `#b5b18f` | Frame stroke, dividers, row rules |
+| text | `#413933` | Song titles |
+| artist (`highlight`) | `#743014` | Artist on top |
+| muted | `#756F6C` | Album on top; artists in the list |
+| accent | `#4c4c34` | Headings, status, row numbers |
+| placeholder (`hover`) | `#b5b18f` | Cover placeholder; the "AG" signature |
+| `dark` | `#442d1c` | Unused |
+
+## Limits of a profile image
+
+GitHub shows profile images through its image proxy as a plain `<img>`. So:
+
+- the cover and the logo must be embedded in the SVG; external images don't load
+- links inside the SVG can't be clicked on the profile page itself; they work only when the SVG file is opened directly
+- fonts can't be embedded reliably, so the card uses widely available fonts (Georgia, Arial or Helvetica, then the system sans-serif)
