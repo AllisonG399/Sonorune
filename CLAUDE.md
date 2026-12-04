@@ -15,7 +15,8 @@ Guidance for Claude Code when working in this repository.
 ## Current Status
 
 - Phase 1 (Project Foundation, M1) is complete: Gradle multi-module build, package layout, the JavaFX entry point and window, Spotless, SpotBugs, JaCoCo, CI, Dependabot, the [architecture overview](docs/architecture/overview.md), ADRs 0001–0004, and the community files.
-- The Web Scrobbler localhost spike and M2–M6 are merged: the backend receives, deduplicates, and saves plays, and caches their covers. In progress: M7, the desktop window, on `feat/recently-played-ui`, following [ADR 0011](docs/decisions/0011-desktop-ui-design.md).
+- The Web Scrobbler localhost spike and M2–M6 are merged: the backend receives, deduplicates, and saves plays, and caches their covers.
+- M7 (the desktop window) is complete on `feat/recently-played-ui` and verified in real use (2026-12-04): the now-playing panel and the five most recent plays with covers ([ADR 0011](docs/decisions/0011-desktop-ui-design.md)), live updates, the collapsible Settings section, and running in the background with a tray icon ([ADR 0012](docs/decisions/0012-background-operation.md)). Next: M8 (reliability), then M9 (the GitHub card).
 - Work through phases and milestones in order. Finish and validate each milestone before starting unrelated features.
 
 ## Tech Stack
