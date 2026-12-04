@@ -34,8 +34,9 @@ import org.slf4j.LoggerFactory;
  *       parsed}. Blank text counts as absent.
  *   <li>The start time is {@code metadata.startTimestamp} (seconds), falling back to the request
  *       {@code time} (milliseconds), with a warning.
- *   <li>Artwork is the first <em>usable</em> URL (absolute {@code https}) of the page artwork, then
- *       the Last.fm artwork.
+ *   <li>Artwork is the page's own artwork ({@code parsed.trackArt}), if it is a usable absolute
+ *       {@code https} URL. The Last.fm artwork Web Scrobbler also sends is never used: Sonorune
+ *       replaces Last.fm.
  * </ul>
  *
  * <p>Values are never invented. A play without a title, artist, or start time reaches {@link
@@ -108,7 +109,7 @@ public final class WebScrobblerAdapter {
                 firstText(processed, ProcessedSong::album, parsed, ParsedSong::album),
                 firstText(processed, ProcessedSong::albumArtist, parsed, ParsedSong::albumArtist),
                 duration(processed, parsed),
-                artwork(parsed, metadata),
+                artwork(parsed),
                 startTime(metadata, eventTime),
                 Optional.ofNullable(connector).map(SongConnector::id));
     }
@@ -135,9 +136,8 @@ public final class WebScrobblerAdapter {
                 .map(seconds -> Duration.ofMillis(Math.round(seconds * 1000)));
     }
 
-    private static Optional<URI> artwork(ParsedSong parsed, SongMetadata metadata) {
-        return usableUrl(Optional.ofNullable(parsed).map(ParsedSong::trackArt))
-                .or(() -> usableUrl(Optional.ofNullable(metadata).map(SongMetadata::trackArtUrl)));
+    private static Optional<URI> artwork(ParsedSong parsed) {
+        return usableUrl(Optional.ofNullable(parsed).map(ParsedSong::trackArt));
     }
 
     private static Optional<URI> usableUrl(Optional<String> candidate) {

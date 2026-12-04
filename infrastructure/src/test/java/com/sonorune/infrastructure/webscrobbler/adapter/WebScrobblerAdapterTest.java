@@ -16,6 +16,7 @@ import com.sonorune.infrastructure.webscrobbler.parser.WebScrobblerSong;
 import java.io.IOException;
 import java.io.InputStream;
 import java.net.URI;
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
@@ -27,8 +28,6 @@ class WebScrobblerAdapterTest {
 
     private static final String YOUTUBE_ART =
             "https://yt3.googleusercontent.com/example=w544-h544-l90-rj";
-    private static final String LASTFM_ART =
-            "https://lastfm-img.freetls.fastly.net/i/u/300x300/example.png";
     private static final long START_SECONDS = 1_796_318_179L;
     private static final long EVENT_MILLIS = 1_796_318_304_889L;
 
@@ -50,7 +49,7 @@ class WebScrobblerAdapterTest {
         assertThat(play.duration()).contains(Duration.ofSeconds(250));
         assertThat(play.playedAt()).isEqualTo(Instant.ofEpochSecond(START_SECONDS));
         assertThat(play.artworkUrl().orElseThrow().getHost())
-                .isEqualTo("yt3.googleusercontent.com"); // page artwork preferred over Last.fm
+                .isEqualTo("yt3.googleusercontent.com"); // the page's own artwork
         assertThat(play.source()).contains("youtube-music");
     }
 
@@ -204,31 +203,38 @@ class WebScrobblerAdapterTest {
         assertThat(map(song).duration()).isEmpty();
     }
 
-    // --- artwork: first usable of page, then Last.fm ---
+    // --- artwork: the page's own artwork only; Last.fm is never used ---
 
     @Test
-    void prefersPageArtworkWhenBothAreUsable() {
-        assertThat(map(withArtwork(YOUTUBE_ART, LASTFM_ART)).artworkUrl())
+    void usesThePageArtwork() {
+        assertThat(map(withPageArtwork(YOUTUBE_ART)).artworkUrl())
                 .contains(URI.create(YOUTUBE_ART));
-    }
-
-    @Test
-    void usesLastFmArtworkWhenThePageHasNone() {
-        assertThat(map(withArtwork(null, LASTFM_ART)).artworkUrl())
-                .contains(URI.create(LASTFM_ART));
     }
 
     @ParameterizedTest
     @ValueSource(
             strings = {"http://yt3.googleusercontent.com/a", "not a url at all", " ", "/cover.png"})
-    void skipsUnusablePageArtworkAndFallsBackToLastFm(String pageArt) {
-        assertThat(map(withArtwork(pageArt, LASTFM_ART)).artworkUrl())
-                .contains(URI.create(LASTFM_ART));
+    void hasNoArtworkWhenThePageArtworkIsUnusable(String pageArt) {
+        assertThat(map(withPageArtwork(pageArt)).artworkUrl()).isEmpty();
     }
 
     @Test
-    void hasNoArtworkWhenNeitherSourceIsUsable() {
-        assertThat(map(withArtwork("http://a/b.png", "file:///c.png")).artworkUrl()).isEmpty();
+    void neverUsesLastFmArtworkEvenWhenItIsTheOnlyArtwork() {
+        // Sonorune replaces Last.fm: Web Scrobbler's Last.fm cover URL is ignored.
+        String payload =
+                """
+                {"eventName":"scrobble","data":{"song":{
+                  "processed":{"track":"Tempo","artist":"Lizzo"},
+                  "parsed":{"trackArt":null},
+                  "metadata":{"startTimestamp":1796318100,
+                    "trackArtUrl":"https://lastfm-img.freetls.fastly.net/i/u/300x300/a.png"}}}}
+                """;
+
+        PlayReport play =
+                adapter.toPlayReports(parser.parse(payload.getBytes(StandardCharsets.UTF_8)))
+                        .get(0);
+
+        assertThat(play.artworkUrl()).isEmpty();
     }
 
     // --- scrobble events ---
@@ -287,11 +293,11 @@ class WebScrobblerAdapterTest {
         return new ProcessedSong("Tempo", "Lizzo", null, null, null);
     }
 
-    private static WebScrobblerSong withArtwork(String pageArt, String lastFmArt) {
+    private static WebScrobblerSong withPageArtwork(String pageArt) {
         return new WebScrobblerSong(
                 new ParsedSong(null, null, null, null, null, null, pageArt),
                 tempo(),
-                new SongMetadata(START_SECONDS, lastFmArt),
+                new SongMetadata(START_SECONDS),
                 null);
     }
 
@@ -300,7 +306,7 @@ class WebScrobblerAdapterTest {
         return new WebScrobblerSong(
                 parsed,
                 processed,
-                new SongMetadata(startSeconds, null),
+                new SongMetadata(startSeconds),
                 connectorId == null ? null : new SongConnector(connectorId, null));
     }
 

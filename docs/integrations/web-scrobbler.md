@@ -59,7 +59,7 @@ The `Song` object (fields Sonorune uses are in bold):
 - `parsed`: values read from the page. **`track`**, **`artist`**, **`album`**, **`albumArtist`**, `duration` (always `null` on YouTube Music), **`uniqueID`** (YouTube video ID), `isPlaying`, **`trackArt`** (YouTube image URL, 544×544), `isPodcast`, `originUrl`, `scrobblingDisallowedReason`, `currentTime`.
 - `processed`: values after Web Scrobbler's corrections. **`track`**, **`artist`**, **`album`**, **`albumArtist`**, **`duration`** (seconds, or `null`). Casing can differ from `parsed`.
 - `noRegex`, `flags`: internal. `flags.isScrobbled` is `false` even inside a `scrobble`, and `flags.isReplaying` is unreliable.
-- `metadata`: **`startTimestamp`** (epoch **seconds**, when the play started), `label`, **`trackArtUrl`** (Last.fm image, 300×300, often missing), `artistUrl`, `trackUrl`, `albumUrl`, `userloved`, `userPlayCount`. The Last.fm album details sometimes name a different edition or album.
+- `metadata`: **`startTimestamp`** (epoch **seconds**, when the play started), `label`, `trackArtUrl` (Last.fm image, 300×300; **never used**: Sonorune replaces Last.fm, often missing), `artistUrl`, `trackUrl`, `albumUrl`, `userloved`, `userPlayCount`. The Last.fm album details sometimes name a different edition or album.
 - `connector`: `id` (`youtube-music`), `label`, `matches`, `js`. The wiki's top-level `connectorLabel` doesn't exist in 3.24.0.
 - `controllerTabId`: browser tab ID.
 
@@ -73,7 +73,7 @@ The `Song` object (fields Sonorune uses are in bold):
 | Album artist | `processed.albumArtist` → `parsed.albumArtist` | Stored as absent |
 | Duration | `processed.duration` → `parsed.duration` (seconds; fractions kept) | Stored as absent; also when not finite or ≤ 0 |
 | Played at | `metadata.startTimestamp` (seconds, if > 0) | `time` (ms) as a fallback, logged; with neither, the play is rejected |
-| Artwork URL | The first **usable** (absolute `https`) of `parsed.trackArt` → `metadata.trackArtUrl` | Placeholder artwork |
+| Artwork URL | `parsed.trackArt`, if it's a usable absolute `https` URL. Never `metadata.trackArtUrl` (Last.fm). | Placeholder artwork |
 | Source | `connector.id` | Stored as absent |
 
 Empty or whitespace-only strings count as absent. Values are never invented. `WebScrobblerAdapter` implements this table and turns each play into a provider-neutral `PlayReport`. A `scrobble` with several entries in `data.songs` (cached plays) gives one `PlayReport` per entry.

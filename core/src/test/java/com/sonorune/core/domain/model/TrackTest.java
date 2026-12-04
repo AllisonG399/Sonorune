@@ -106,7 +106,7 @@ class TrackTest {
 
     @Test
     void withArtworkUrlIfAbsentSetsOnlyTheFirstUrl() {
-        URI other = URI.create("https://lastfm-img.freetls.fastly.net/i/u/300x300/other.png");
+        URI other = URI.create("https://images.example.com/covers/other.png");
         Track withoutArtwork = Track.of(ID, "The Fool", ARTIST_ID);
 
         Track first = withoutArtwork.withArtworkUrlIfAbsent(ARTWORK);
@@ -194,7 +194,7 @@ class TrackTest {
     @ParameterizedTest
     @ValueSource(
             strings = {
-                "http://lastfm-img.freetls.fastly.net/i/u/300x300/a.png",
+                "http://images.example.com/covers/a.png",
                 "file:///C:/Users/someone/cover.png",
                 "/relative/cover.png"
             })
