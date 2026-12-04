@@ -111,7 +111,7 @@ Web Scrobbler â†’ `POST http://127.0.0.1:<port>/webhook/webscrobbler/<token>` â†
 
 ## UI design (ADR 0011)
 
-- **Unique, clean, and cozy** (warm, plants, reading with music, slightly retro), as clean as YouTube Music or Last.fm. It must not look AI-generated or generic. The GitHub card is a separate design (being restyled for M9, ADR 0007).
+- **Unique, clean, and cozy** (warm, plants, reading with music, slightly retro), as clean as YouTube Music or Last.fm. It must not look AI-generated or generic. The GitHub card keeps its own layout but uses the same six colors and the logo (ADR 0007, M9).
 - **Six colors only**, from the logo: `#97867f` record gray (window), `#f6f2e7` cream (paper panels, text on teal), `#273a3e` teal (now-playing panel, main text, Copy), `#56453b` brown (secondary text), `#e0c0b1` peach (row lines, hover, text on teal), `#b06419` orange (live dot and focus only). No dark brown, no green.
 - Content sits on cream "paper" panels inside the gray window, because no palette color is readable as small text on the gray (max 3.4:1). Only the large wordmark sits on the gray.
 - `app.css` uses only **role** tokens (`window-bg`, `paper-bg`, `text`, `panel-bg`, `row-line`, ...); `theme.css` maps roles to the six colors. Never put a hex value in `app.css`.
@@ -171,7 +171,7 @@ Always use the wrapper. On Windows, `gradlew.bat` works from PowerShell and `./g
 ## Open Decisions
 
 Confirm these with the user and record each one as an ADR. Don't assume an answer.
-- GitHub music card: **decided 2026-12-03 to include it in the first release** (it shows the last 5 plays on the user's GitHub profile). **Decided 2026-12-04 to change its look**; the new design is still to be agreed (before M9) and recorded in ADR 0007. Design agreed in [ADR 0007](docs/decisions/0007-github-music-card.md) (Proposed): render the existing SVG design in Java, push to the profile repo via the GitHub API at most every 10 minutes and only when changed, token in OS secure storage, off by default.
+- GitHub music card: **decided 2026-12-03 to include it in the first release** (it shows the last 5 plays on the user's GitHub profile). **Decided 2026-12-04:** keep its layout, but use the app's six colors and show the Sonorune logo instead of the "AG" initials (ADR 0007); the exact color mapping is agreed with a preview in M9. Design agreed in [ADR 0007](docs/decisions/0007-github-music-card.md) (Proposed): render the existing SVG design in Java, push to the profile repo via the GitHub API at most every 10 minutes and only when changed, token in OS secure storage, off by default.
 - JPMS / `module-info.java` for jpackage (revisit in Phase 8)
 
 Settled (see `docs/decisions/`): the three-module layout and Kotlin DSL (0001), Java 21 + JavaFX 21 LTS (0002), SQLite + JDBC + Flyway (0003), the MIT license (0004), Web Scrobbler webhook delivery and auth (0005), the domain model, identity rules and database schema (0006), webhook receiver behaviour and settings (0008), JSON parsing with Jackson 3 (0009), artwork download and caching (0010), the desktop UI design (0011), and running in the background as an opt-in setting with a tray icon, start at login later (0012). Proposed: the GitHub music card (0007).
