@@ -20,3 +20,4 @@ Each significant decision is recorded as `NNNN-short-title.md` with these sectio
 | [0014](0014-single-instance.md) | Only one Sonorune at a time | Accepted |
 | [0015](0015-pending-plays.md) | Never lose a scrobble: pending plays | Accepted |
 | [0016](0016-database-health.md) | Database health: integrity check, backups, and keeping on receiving | Accepted |
+| [0017](0017-token-storage.md) | Storing the GitHub card's token with java-keyring | Accepted |
