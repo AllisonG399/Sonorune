@@ -4,6 +4,7 @@ import com.sonorune.core.domain.model.MusicCard;
 import com.sonorune.core.domain.model.MusicCard.Song;
 import com.sonorune.core.domain.model.MusicCard.State;
 import com.sonorune.core.domain.model.MusicCard.Top;
+import com.sonorune.core.ports.CardRenderer;
 import java.net.URI;
 import java.util.List;
 import java.util.Locale;
@@ -24,7 +25,7 @@ import java.util.function.Function;
  * <p>Fonts are the reader's: GitHub shows the card in the viewer's browser, so the stacks fall back
  * to common fonts.
  */
-public final class SvgCardRenderer {
+public final class SvgCardRenderer implements CardRenderer {
 
     // The six colors of ADR 0011, by role.
     private static final String RECORD_GRAY = "#97867f"; // the frame
@@ -76,6 +77,7 @@ public final class SvgCardRenderer {
      * @return the SVG document
      * @throws NullPointerException if {@code card} is null
      */
+    @Override
     public String render(MusicCard card) {
         Objects.requireNonNull(card, "card must not be null");
         StringBuilder svg = new StringBuilder(64 * 1024);
