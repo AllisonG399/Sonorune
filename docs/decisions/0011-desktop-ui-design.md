@@ -94,7 +94,7 @@ How it got here (2026-12-04): a first dark-brown version with a green panel was 
   - empty: the plain sentence above, with the setup section open
   - error: what went wrong and what to do, never a stack trace
 - **Missing covers** get a placeholder that the app draws: a peach square with a brown `♫` in the list, a brown square with a peach `♫` in the teal panel. Nothing is bundled.
-- **The webhook URL** lives in a collapsible "Web Scrobbler setup" section at the bottom. It opens automatically on first start (no history yet) and when the receiver has a problem. Its Copy button is a teal rectangle with a small radius and cream bold text, not a pill.
+- **The webhook URL** lives in a collapsible "Web Scrobbler setup" section, a second paper panel directly below the list (not pinned to the bottom of the window, which left a large gray gap when there were few plays). Its title is the open/close control, with a `▸`/`▾` text glyph. It starts closed, opens automatically on first start (no history yet) and when the receiver has a problem, and never closes by itself, so the window doesn't jump while someone is using it. Its Copy button is a teal rectangle with a small radius and cream bold text, not a pill.
 
 **Logo**
 
@@ -108,7 +108,7 @@ How it got here (2026-12-04): a first dark-brown version with a green panel was 
 ## Consequences
 
 - Future screens follow the same rules: one column, paper on the gray frame, thin lines, small radii, role tokens only, the six colors only, nothing from the "not done" list.
-- JavaFX's built-in control colors (`-fx-base`, `-fx-accent`, `-fx-focus-color`) are pointed at the roles in `theme.css`, and the focus glow is turned off. Buttons, text fields, and scroll bars are restyled flat in `app.css`, because JavaFX's default look uses gradients.
+- JavaFX's built-in control colors (`-fx-base`, `-fx-accent`, `-fx-focus-color`) are pointed at the roles in `theme.css`, and the focus glow is turned off. Focus outlines (orange) use `:focus-visible`, so they appear for keyboard navigation but not after a click or at startup. Buttons, text fields, and scroll bars are restyled flat in `app.css`, because JavaFX's default look uses gradients.
 - Restyling, a future light theme, or user themes change `theme.css`, not layouts or code.
 - System fonts look slightly different on each operating system. That is the price of shipping no font files.
 - Replacing the logo is a file swap.

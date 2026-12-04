@@ -34,6 +34,11 @@
     -fx-max-height: 4;
 }
 
+/* The paper panels, stacked in one column with a gray gap between them. */
+.page {
+    -fx-spacing: 12;
+}
+
 /* The content sits on a cream "paper" panel inside the gray window. */
 .content {
     -fx-background-color: paper-bg;
@@ -204,17 +209,33 @@
 /* --- Web Scrobbler setup --- */
 
 .setup {
-    /* A second paper panel; the insets leave a gray margin around it. */
+    /* A second paper panel, right below the first. */
     -fx-background-color: paper-bg;
-    -fx-background-insets: 0 16 16 16;
     -fx-background-radius: 8;
-    -fx-padding: 14 32 30 32;
+    -fx-padding: 12 16 12 16;
+    -fx-spacing: 10;
+}
+
+.setup-details {
     -fx-spacing: 8;
 }
 
-.setup-heading {
+/* The section title doubles as the open/close button: plain text, no button look. */
+.button.disclosure {
+    -fx-background-color: transparent;
     -fx-text-fill: text;
     -fx-font-weight: bold;
+    -fx-padding: 2 0 2 0;
+    -fx-alignment: center-left;
+}
+
+.button.disclosure:hover {
+    -fx-background-color: transparent;
+    -fx-underline: true;
+}
+
+.button.disclosure:focus-visible {
+    -fx-border-color: highlight;
 }
 
 .setup-url-row {
@@ -233,7 +254,8 @@
     -fx-padding: 6 8 6 8;
 }
 
-.webhook-url:focused {
+/* Focus outlines only for keyboard navigation (:focus-visible), not after a click or at start. */
+.webhook-url:focus-visible {
     -fx-border-color: highlight;
 }
 
@@ -265,8 +287,8 @@
     -fx-background-color: action-hover-bg;
 }
 
-.button:focused {
-    -fx-border-color: text;
+.button:focus-visible {
+    -fx-border-color: highlight;
 }
 
 .button:disabled {
