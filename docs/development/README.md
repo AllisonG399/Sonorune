@@ -31,6 +31,14 @@ The database is `sonorune.db` in that folder, and settings (such as the webhook 
 
 `./gradlew :app:run` opens the window and, in the background, loads the settings, migrates the database, and starts the webhook receiver. Logs go to the console (`app/src/main/resources/logback.xml`). The webhook URL with its token is shown only in the window, never in the log. If port 47321 is taken (for example, Sonorune is already running), the window says so; change `webhook.port` in `sonorune.properties` if needed.
 
+To check what Sonorune receives, read the console:
+
+- `Received a '<event>' webhook`: one line per event from Web Scrobbler (`nowplaying`, `paused`, `resumedplaying`, `scrobble`).
+- `Saved a play of "<title>" by <artist>`, or `Ignored a duplicate of the play …`, for each scrobbled play.
+- `WARN` lines explain rejected requests (wrong token, web-page Origin, too large, malformed) and skipped plays (unusable metadata).
+
+If a song you played past its halfway point produced no `Received a 'scrobble' webhook` line, Web Scrobbler didn't send it. Check the song's status in the Web Scrobbler popup.
+
 ## Tests
 
 - **Unit tests** (`core`) need nothing external.
