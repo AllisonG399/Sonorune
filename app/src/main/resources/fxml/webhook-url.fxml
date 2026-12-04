@@ -28,5 +28,7 @@
         <fx:include source="github-card.fxml"/>
         <Region styleClass="setting-divider"/>
         <fx:include source="log-folder.fxml"/>
+        <Region styleClass="setting-divider"/>
+        <fx:include source="about.fxml"/>
     </VBox>
 </VBox>

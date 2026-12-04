@@ -21,3 +21,13 @@ javafx {
 application {
     mainClass = "com.sonorune.app.Launcher"
 }
+
+// The version from gradle.properties goes into the program (ADR 0018), so the window and the log
+// can show it, both with ./gradlew :app:run and in the installed app.
+tasks.processResources {
+    val appVersion = project.version.toString()
+    inputs.property("version", appVersion)
+    filesMatching("sonorune-version.properties") {
+        expand("version" to appVersion)
+    }
+}

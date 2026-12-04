@@ -1,6 +1,8 @@
 package com.sonorune.app;
 
 import com.sonorune.app.config.AppServices;
+import com.sonorune.app.config.AppVersion;
+import com.sonorune.app.ui.about.AboutController;
 import com.sonorune.app.ui.background.BackgroundController;
 import com.sonorune.app.ui.background.BackgroundViewModel;
 import com.sonorune.app.ui.background.CloseNotice;
@@ -132,7 +134,8 @@ public final class SonoruneApplication extends Application {
     @Override
     public void start(Stage stage) throws IOException {
         LOG.info(
-                "Sonorune starting (Java {}, {} {})",
+                "Sonorune {} starting (Java {}, {} {})",
+                AppVersion.current(),
                 System.getProperty("java.version"),
                 System.getProperty("os.name"),
                 System.getProperty("os.version"));
@@ -439,6 +442,9 @@ public final class SonoruneApplication extends Application {
         }
         if (type == BackgroundController.class) {
             return new BackgroundController(background);
+        }
+        if (type == AboutController.class) {
+            return new AboutController(AppVersion.current());
         }
         if (type == GitHubCardController.class) {
             return new GitHubCardController(cardSettings);
