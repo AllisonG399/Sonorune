@@ -29,7 +29,16 @@ The database is `sonorune.db` in that folder, album covers are cached in `artwor
 
 ## Running the app
 
-`./gradlew :app:run` opens the window and, in the background, loads the settings, migrates the database, and starts the webhook receiver. Logs go to the console and to `logs/sonorune.log` in the data folder, rotated and capped at about 5 MB (`app/src/main/resources/logback.xml`, [ADR 0013](../decisions/0013-logging.md)); in the app, Settings → Open log folder opens it. Tests log to the console only (`app/src/test/resources/logback-test.xml`). The webhook URL with its token is shown only in the window, never in the log. If port 47321 is taken (for example, Sonorune is already running), the window says so; change `webhook.port` in `sonorune.properties` if needed.
+`./gradlew :app:run` opens the window and, in the background, loads the settings, migrates the database, and starts the webhook receiver. Logs go to the console and to `logs/sonorune.log` in the data folder, rotated and capped at about 5 MB (`app/src/main/resources/logback.xml`, [ADR 0013](../decisions/0013-logging.md)); in the app, Settings → Open log folder opens it. Tests log to the console only (`app/src/test/resources/logback-test.xml`). The webhook URL with its token is shown only in the window, never in the log. Only one Sonorune runs per data folder ([ADR 0014](../decisions/0014-single-instance.md)): if one is already running, `./gradlew :app:run` just brings it to the front and exits. To run a development copy next to your everyday Sonorune, give it its own data folder and port, for example in PowerShell:
+
+```powershell
+$env:LOCALAPPDATA = "$env:TEMP\sonorune-dev"     # a separate data folder (Windows)
+New-Item -ItemType Directory -Force "$env:LOCALAPPDATA\Sonorune" | Out-Null
+Set-Content "$env:LOCALAPPDATA\Sonorune\sonorune.properties" "webhook.port=47399"
+./gradlew :app:run
+```
+
+On macOS and Linux, set `XDG_DATA_HOME` (Linux) or run under another user account instead. If port 47321 is taken by another program, the window says so; change `webhook.port` in `sonorune.properties`.
 
 To check what Sonorune receives, read the console or the log file:
 

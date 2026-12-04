@@ -2,8 +2,14 @@ package com.sonorune.app;
 
 import com.sonorune.app.ui.errors.UncaughtErrorHandler;
 import com.sonorune.infrastructure.filesystem.AppDataPaths;
+import com.sonorune.infrastructure.filesystem.SingleInstance;
+import java.io.UncheckedIOException;
+import java.nio.file.Path;
+import java.util.Optional;
 import javafx.application.Application;
 import javafx.application.Platform;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
  * Plain entry point that starts the JavaFX application.
@@ -15,6 +21,9 @@ import javafx.application.Platform;
  * (ADR 0013), because the logging library reads its configuration on first use. Then it installs
  * the crash safety net, so an error no code caught is logged on every thread from the start; the
  * application later adds the error banner to it.
+ *
+ * <p>Only one Sonorune runs at a time ({@link SingleInstance}): if one is already running, this
+ * launch asks it to show its window and exits, without opening a window or touching the port.
  */
 public final class Launcher {
 
@@ -24,13 +33,36 @@ public final class Launcher {
     private Launcher() {}
 
     public static void main(String[] args) {
+        AppDataPaths paths = AppDataPaths.forCurrentSystem();
         if (System.getProperty(LOG_DIRECTORY_PROPERTY) == null) {
-            System.setProperty(
-                    LOG_DIRECTORY_PROPERTY,
-                    AppDataPaths.forCurrentSystem().logDirectory().toString());
+            System.setProperty(LOG_DIRECTORY_PROPERTY, paths.logDirectory().toString());
         }
+        // Only now may anything log: the logging setup needs the property above.
+        Logger log = LoggerFactory.getLogger(Launcher.class);
         Thread.setDefaultUncaughtExceptionHandler(
                 new UncaughtErrorHandler(Platform::isFxApplicationThread, Runnable::run, () -> {}));
+
+        Path dataDirectory = paths.dataDirectory();
+        Optional<SingleInstance> instance;
+        try {
+            instance = SingleInstance.tryAcquire(dataDirectory);
+        } catch (UncheckedIOException e) {
+            // Better to run without the guard than not at all.
+            log.warn("Couldn't check for another running Sonorune; starting anyway", e);
+            SonoruneApplication.useSingleInstance(null);
+            Application.launch(SonoruneApplication.class, args);
+            return;
+        }
+        if (instance.isEmpty()) {
+            log.info("Sonorune is already running; asking it to show its window");
+            try {
+                SingleInstance.requestShow(dataDirectory);
+            } catch (UncheckedIOException e) {
+                log.error("Couldn't ask the running Sonorune to show its window", e);
+            }
+            return;
+        }
+        SonoruneApplication.useSingleInstance(instance.get());
         Application.launch(SonoruneApplication.class, args);
     }
 }
