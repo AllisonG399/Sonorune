@@ -93,6 +93,7 @@ How it got here (2026-12-04): a first dark-brown version with a green panel was 
   - starting: a quiet "Loading…"
   - empty: the plain sentence above, with the setup section open
   - error: what went wrong and what to do, never a stack trace
+  - unexpected error in the window: a paper banner above the content, with an orange edge as the indicator, bold teal text, and a "Dismiss" link (ADR 0013)
 - **Missing covers** get a placeholder that the app draws: a peach square with a brown `♫` in the list, a brown square with a peach `♫` in the teal panel. Nothing is bundled.
 - **The webhook URL** lives in a collapsible **Settings** section (with the background setting of ADR 0012 below a thin line), a second paper panel directly below the list (not pinned to the bottom of the window, which left a large gray gap when there were few plays). Its title is the open/close control, with a `▸`/`▾` text glyph. It starts closed, opens automatically on first start (no history yet) and when the receiver has a problem, and never closes by itself, so the window doesn't jump while someone is using it. Its Copy button is a teal rectangle with a small radius and cream bold text, not a pill.
 

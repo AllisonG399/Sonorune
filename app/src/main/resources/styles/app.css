@@ -424,3 +424,21 @@
     -fx-border-color: highlight;
 }
 
+/* --- The error banner: a paper strip with an orange edge, above the content --- */
+
+.error-banner {
+    /* The orange edge is drawn as a second background, so the corners stay round. */
+    -fx-background-color: highlight, paper-bg;
+    -fx-background-insets: 0, 0 0 0 4;
+    -fx-background-radius: 8, 0 8 8 0;
+    -fx-padding: 12 16 12 20;
+    -fx-spacing: 12;
+    -fx-alignment: center-left;
+}
+
+.error-banner-text {
+    -fx-text-fill: text-primary;
+    -fx-font-size: 13px;
+    -fx-font-weight: bold;
+}
+

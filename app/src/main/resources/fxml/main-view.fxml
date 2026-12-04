@@ -15,6 +15,7 @@
         <!-- Scrolls only when the window is too short for everything. -->
         <ScrollPane fitToWidth="true" hbarPolicy="NEVER" styleClass="content-scroll">
             <VBox styleClass="page">
+                <fx:include source="error-banner.fxml"/>
                 <VBox styleClass="content">
                     <fx:include source="now-playing.fxml"/>
                     <fx:include source="recently-played.fxml"/>

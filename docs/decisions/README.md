@@ -16,4 +16,4 @@ Each significant decision is recorded as `NNNN-short-title.md` with these sectio
 | [0010](0010-artwork-download-and-cache.md) | Downloading and caching album artwork | Accepted |
 | [0011](0011-desktop-ui-design.md) | Desktop UI design | Accepted |
 | [0012](0012-background-operation.md) | Running in the background | Accepted |
-| [0013](0013-logging.md) | Log files | Accepted |
+| [0013](0013-logging.md) | Log files and unexpected errors | Accepted |

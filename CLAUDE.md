@@ -128,7 +128,7 @@ Network, DB, and image work must never run on the JavaFX Application Thread. Use
 
 - OOP and SOLID: focused single-responsibility classes, small interfaces (for example, artwork retrieval and caching are separate interfaces), composition over inheritance, constructor injection, and minimal static or global state.
 - Use patterns where they solve a real problem: Repository, Adapter (Web Scrobbler), Strategy (artwork providers), Observer (UI refresh on a new event), MVVM. Don't add patterns just for show.
-- Never swallow exceptions silently. Log actionable context through SLF4J.
+- Never swallow exceptions silently. Log actionable context through SLF4J. As a last resort, `UncaughtErrorHandler` logs anything no code caught on any thread and shows a banner for errors on the JavaFX thread (ADR 0013); it is a safety net, not a substitute for handling expected failures.
 - Document public APIs and important interfaces with Javadoc.
 - Formatting is enforced by Spotless. Run it before committing.
 
@@ -175,7 +175,7 @@ Confirm these with the user and record each one as an ADR. Don't assume an answe
 - GitHub music card: **decided 2026-12-03 to include it in the first release** (it shows the last 5 plays on the user's GitHub profile). **Decided 2026-12-04:** keep its layout, but use the app's six colors and show the Sonorune logo instead of the "AG" initials (ADR 0007); the exact color mapping is agreed with a preview in M9. Design agreed in [ADR 0007](docs/decisions/0007-github-music-card.md) (Proposed): render the existing SVG design in Java, push to the profile repo via the GitHub API at most every 10 minutes and only when changed, token in OS secure storage, off by default.
 - JPMS / `module-info.java` for jpackage (revisit in Phase 8)
 
-Settled (see `docs/decisions/`): the three-module layout and Kotlin DSL (0001), Java 21 + JavaFX 21 LTS (0002), SQLite + JDBC + Flyway (0003), the MIT license (0004), Web Scrobbler webhook delivery and auth (0005), the domain model, identity rules and database schema (0006), webhook receiver behaviour and settings (0008), JSON parsing with Jackson 3 (0009), artwork download and caching (0010), the desktop UI design (0011), running in the background as an opt-in setting with a tray icon, start at login later (0012), and log files in the data folder (0013). Proposed: the GitHub music card (0007).
+Settled (see `docs/decisions/`): the three-module layout and Kotlin DSL (0001), Java 21 + JavaFX 21 LTS (0002), SQLite + JDBC + Flyway (0003), the MIT license (0004), Web Scrobbler webhook delivery and auth (0005), the domain model, identity rules and database schema (0006), webhook receiver behaviour and settings (0008), JSON parsing with Jackson 3 (0009), artwork download and caching (0010), the desktop UI design (0011), running in the background as an opt-in setting with a tray icon, start at login later (0012), and log files plus the crash safety net (0013). Proposed: the GitHub music card (0007).
 
 ## Third-Party Rights
 
