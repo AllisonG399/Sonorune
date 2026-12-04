@@ -15,6 +15,7 @@ import com.sonorune.infrastructure.database.repository.JdbcArtistRepository;
 import com.sonorune.infrastructure.database.repository.JdbcListeningEventRepository;
 import com.sonorune.infrastructure.database.repository.JdbcTrackRepository;
 import com.sonorune.infrastructure.filesystem.AppDataPaths;
+import com.sonorune.infrastructure.filesystem.BackgroundSettings;
 import com.sonorune.infrastructure.filesystem.SettingsStore;
 import com.sonorune.infrastructure.webscrobbler.adapter.WebScrobblerAdapter;
 import com.sonorune.infrastructure.webscrobbler.adapter.WebScrobblerSink;
@@ -124,6 +125,28 @@ public final class AppServices implements AutoCloseable {
             }
             playListeners.add(listener);
         }
+    }
+
+    /**
+     * Reads the background settings (ADR 0012). Reads a file: never call it on the JavaFX
+     * Application Thread.
+     *
+     * @return the saved settings, or the defaults on first start
+     * @throws java.io.UncheckedIOException if the settings file can't be read or written
+     */
+    public BackgroundSettings loadBackgroundSettings() {
+        return SettingsStore.inDataDirectoryOf(paths).loadBackgroundSettings();
+    }
+
+    /**
+     * Saves the background settings, keeping the other settings. Writes a file: never call it on
+     * the JavaFX Application Thread.
+     *
+     * @param settings the settings to save
+     * @throws java.io.UncheckedIOException if the settings file can't be written
+     */
+    public void saveBackgroundSettings(BackgroundSettings settings) {
+        SettingsStore.inDataDirectoryOf(paths).saveBackgroundSettings(settings);
     }
 
     /**

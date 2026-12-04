@@ -9,7 +9,7 @@ M7 builds Sonorune's window: what is playing now, the five most recent plays wit
 
 The maintainer wants the app to feel **unique, clean, and cozy**: warm, a little plant-filled, like reading with music on, with a slight retro feel. It should be as clean as YouTube Music or Last.fm, and it must not look AI-generated or generic. The maintainer picked the colors, and the logo uses them too: a record wrapped in leaves, with one leaf forming the tonearm.
 
-The GitHub music card (ADR 0007) is a separate design. It keeps its own light palette and stays exactly as it is. The app doesn't copy the card's style.
+The GitHub music card (ADR 0007) is a separate design; the app doesn't copy the card's style. (On 2026-12-04 the maintainer decided to restyle the card too; that is decided in ADR 0007, for M9.)
 
 ## Decision
 
@@ -81,7 +81,7 @@ How it got here (2026-12-04): a first dark-brown version with a green panel was 
 │ …                                       │
 ╰─────────────────────────────────────────╯
 ╭─────────────────────────────────────────╮
-│ Web Scrobbler setup  ▸                  │   ← second paper panel, collapsible
+│ Settings  ▸                             │   ← second paper panel, collapsible
 ╰─────────────────────────────────────────╯
 ```
 
@@ -94,7 +94,7 @@ How it got here (2026-12-04): a first dark-brown version with a green panel was 
   - empty: the plain sentence above, with the setup section open
   - error: what went wrong and what to do, never a stack trace
 - **Missing covers** get a placeholder that the app draws: a peach square with a brown `♫` in the list, a brown square with a peach `♫` in the teal panel. Nothing is bundled.
-- **The webhook URL** lives in a collapsible "Web Scrobbler setup" section, a second paper panel directly below the list (not pinned to the bottom of the window, which left a large gray gap when there were few plays). Its title is the open/close control, with a `▸`/`▾` text glyph. It starts closed, opens automatically on first start (no history yet) and when the receiver has a problem, and never closes by itself, so the window doesn't jump while someone is using it. Its Copy button is a teal rectangle with a small radius and cream bold text, not a pill.
+- **The webhook URL** lives in a collapsible **Settings** section (with the background setting of ADR 0012 below a thin line), a second paper panel directly below the list (not pinned to the bottom of the window, which left a large gray gap when there were few plays). Its title is the open/close control, with a `▸`/`▾` text glyph. It starts closed, opens automatically on first start (no history yet) and when the receiver has a problem, and never closes by itself, so the window doesn't jump while someone is using it. Its Copy button is a teal rectangle with a small radius and cream bold text, not a pill.
 
 **Logo**
 
@@ -103,7 +103,7 @@ How it got here (2026-12-04): a first dark-brown version with a green panel was 
 
 **The GitHub card**
 
-- The card keeps its current design exactly (ADR 0007). Options to restyle the card are a later feature, after the first release.
+- The card is restyled in M9 (decided 2026-12-04; design to be agreed and recorded in ADR 0007). User-selectable card styles are a later feature, after the first release.
 
 ## Consequences
 

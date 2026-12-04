@@ -8,9 +8,10 @@ import javafx.beans.property.ReadOnlyStringProperty;
 import javafx.beans.property.ReadOnlyStringWrapper;
 
 /**
- * The state of the "Web Scrobbler setup" section of the main window (ADR 0008, ADR 0011): the URL
- * to paste into Web Scrobbler, a status line, whether copying is possible, and whether the section
- * is open.
+ * The state of the "Settings" section of the main window (ADR 0008, ADR 0011): the Web Scrobbler
+ * URL to paste into Web Scrobbler, a status line, whether copying is possible, and whether the
+ * section is open. The section also holds the background setting (ADR 0012), which has its own view
+ * model.
  *
  * <p>The section starts closed. It opens by itself when the receiver can't start and, through
  * {@link #open()}, on first start, when there is no history yet. It never closes by itself, so the

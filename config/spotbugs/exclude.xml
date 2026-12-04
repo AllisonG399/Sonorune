@@ -18,4 +18,14 @@
         <Method name="rows"/>
         <Bug pattern="EI_EXPOSE_REP"/>
     </Match>
+    <!--
+      SonoruneApplication.start(Stage) keeps the main window that JavaFX hands it, so it can hide
+      the window to the system tray and show it again (ADR 0012). Managing that window is the
+      application class's job; nothing outside it can reach the field.
+    -->
+    <Match>
+        <Class name="com.sonorune.app.SonoruneApplication"/>
+        <Field name="window"/>
+        <Bug pattern="EI_EXPOSE_REP2"/>
+    </Match>
 </FindBugsFilter>
