@@ -67,4 +67,52 @@ class WebhookUrlViewModelTest {
 
         assertThat(seen.toString()).isEqualTo(URL.toString());
     }
+
+    // --- opening and closing ---
+
+    @Test
+    void startsClosed() {
+        assertThat(viewModel.expandedProperty().get()).isFalse();
+    }
+
+    @Test
+    void theUserOpensAndClosesIt() {
+        viewModel.toggle();
+        assertThat(viewModel.expandedProperty().get()).isTrue();
+
+        viewModel.toggle();
+        assertThat(viewModel.expandedProperty().get()).isFalse();
+    }
+
+    @Test
+    void opensOnFirstStart() {
+        viewModel.open();
+
+        assertThat(viewModel.expandedProperty().get()).isTrue();
+    }
+
+    @Test
+    void opensWhenTheReceiverCantStart() {
+        viewModel.showError("The port is already in use.");
+
+        assertThat(viewModel.expandedProperty().get()).isTrue();
+    }
+
+    @Test
+    void neverClosesByItself() {
+        viewModel.open();
+
+        viewModel.showUrl(URL);
+        viewModel.copy();
+        viewModel.open();
+
+        assertThat(viewModel.expandedProperty().get()).isTrue();
+    }
+
+    @Test
+    void staysClosedWhenTheReceiverStartsNormally() {
+        viewModel.showUrl(URL);
+
+        assertThat(viewModel.expandedProperty().get()).isFalse();
+    }
 }

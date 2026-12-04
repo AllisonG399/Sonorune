@@ -2,7 +2,10 @@ package com.sonorune.app.config;
 
 import com.sonorune.core.application.service.ArtworkService;
 import com.sonorune.core.application.service.ListeningEventProcessor;
+import com.sonorune.core.application.service.PlayListener;
 import com.sonorune.core.application.service.PlaybackTracker;
+import com.sonorune.core.application.usecase.GetNowPlaying;
+import com.sonorune.core.application.usecase.GetRecentPlays;
 import com.sonorune.infrastructure.artwork.cache.FileArtworkCache;
 import com.sonorune.infrastructure.artwork.provider.HttpArtworkProvider;
 import com.sonorune.infrastructure.database.configuration.DatabaseMigrator;
@@ -12,6 +15,7 @@ import com.sonorune.infrastructure.database.repository.JdbcArtistRepository;
 import com.sonorune.infrastructure.database.repository.JdbcListeningEventRepository;
 import com.sonorune.infrastructure.database.repository.JdbcTrackRepository;
 import com.sonorune.infrastructure.filesystem.AppDataPaths;
+import com.sonorune.infrastructure.filesystem.BackgroundSettings;
 import com.sonorune.infrastructure.filesystem.SettingsStore;
 import com.sonorune.infrastructure.webscrobbler.adapter.WebScrobblerAdapter;
 import com.sonorune.infrastructure.webscrobbler.adapter.WebScrobblerSink;
@@ -22,7 +26,9 @@ import java.io.IOException;
 import java.net.BindException;
 import java.net.URI;
 import java.time.Clock;
+import java.util.List;
 import java.util.Objects;
+import java.util.concurrent.CopyOnWriteArrayList;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -41,6 +47,9 @@ public final class AppServices implements AutoCloseable {
     private final Clock clock = Clock.systemUTC();
     private final PlaybackTracker playback = new PlaybackTracker(clock);
     private final ArtworkService artwork;
+    private final SqliteConnectionFactory database;
+    private final JdbcListeningEventRepository events;
+    private final List<PlayListener> playListeners = new CopyOnWriteArrayList<>();
     private final Object lock = new Object();
     private WebhookReceiver receiver; // guarded by lock
 
@@ -51,6 +60,9 @@ public final class AppServices implements AutoCloseable {
      */
     public AppServices(AppDataPaths paths) {
         this.paths = Objects.requireNonNull(paths, "paths must not be null");
+        // Opens nothing yet: connections are made on first use, after start() has migrated.
+        this.database = new SqliteConnectionFactory(paths.databaseFile());
+        this.events = new JdbcListeningEventRepository(database, clock);
         // Building the service opens nothing; its download thread starts with the first cover.
         this.artwork =
                 ArtworkService.create(
@@ -78,6 +90,66 @@ public final class AppServices implements AutoCloseable {
     }
 
     /**
+     * Returns the use case that reads the five most recent plays, for the UI. Usable once {@link
+     * #start()} has brought the database up to date.
+     *
+     * @return the use case
+     */
+    public GetRecentPlays recentPlays() {
+        return new GetRecentPlays(events);
+    }
+
+    /**
+     * Returns the use case that reads what is playing now, for the UI.
+     *
+     * @return the use case
+     */
+    public GetNowPlaying nowPlaying() {
+        return new GetNowPlaying(playback);
+    }
+
+    /**
+     * Registers a listener to be told about every new play once {@link #start()} has run, for
+     * example to refresh the window (Observer). Like every {@link PlayListener}, it is called on
+     * the webhook thread and must return quickly.
+     *
+     * @param listener the listener
+     * @throws NullPointerException if {@code listener} is null
+     * @throws IllegalStateException if {@link #start()} has already run
+     */
+    public void addPlayListener(PlayListener listener) {
+        Objects.requireNonNull(listener, "listener must not be null");
+        synchronized (lock) {
+            if (receiver != null) {
+                throw new IllegalStateException("add play listeners before start()");
+            }
+            playListeners.add(listener);
+        }
+    }
+
+    /**
+     * Reads the background settings (ADR 0012). Reads a file: never call it on the JavaFX
+     * Application Thread.
+     *
+     * @return the saved settings, or the defaults on first start
+     * @throws java.io.UncheckedIOException if the settings file can't be read or written
+     */
+    public BackgroundSettings loadBackgroundSettings() {
+        return SettingsStore.inDataDirectoryOf(paths).loadBackgroundSettings();
+    }
+
+    /**
+     * Saves the background settings, keeping the other settings. Writes a file: never call it on
+     * the JavaFX Application Thread.
+     *
+     * @param settings the settings to save
+     * @throws java.io.UncheckedIOException if the settings file can't be written
+     */
+    public void saveBackgroundSettings(BackgroundSettings settings) {
+        SettingsStore.inDataDirectoryOf(paths).saveBackgroundSettings(settings);
+    }
+
+    /**
      * Returns the artwork service, for the UI (M7) and the GitHub card (M9).
      *
      * @return the service that finds cached or downloads missing covers
@@ -100,7 +172,6 @@ public final class AppServices implements AutoCloseable {
         LOG.info("Starting Sonorune with data in {}", paths.dataDirectory());
         WebhookSettings settings = SettingsStore.inDataDirectoryOf(paths).loadWebhookSettings();
 
-        SqliteConnectionFactory database = new SqliteConnectionFactory(paths.databaseFile());
         new DatabaseMigrator(database).migrate();
 
         ListeningEventProcessor processor =
@@ -108,9 +179,11 @@ public final class AppServices implements AutoCloseable {
                         new JdbcArtistRepository(database),
                         new JdbcAlbumRepository(database),
                         new JdbcTrackRepository(database),
-                        new JdbcListeningEventRepository(database, clock));
+                        events);
         // Observer: each newly saved play's cover is fetched in the background (ADR 0010).
         processor.addListener(artwork);
+        // Then the UI's listeners, so a new play's cover download is already queued.
+        playListeners.forEach(processor::addListener);
         WebScrobblerSink sink =
                 new WebScrobblerSink(
                         new WebScrobblerParser(), new WebScrobblerAdapter(), processor, playback);

@@ -7,4 +7,25 @@
         xmlns="https://github.com/spotbugs/filter/3.0.0"
         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
         xsi:schemaLocation="https://github.com/spotbugs/filter/3.0.0 https://raw.githubusercontent.com/spotbugs/spotbugs/3.1.0/spotbugs/etc/findbugsfilter.xsd">
+    <!--
+      RecentlyPlayedViewModel.rows() returns FXCollections.unmodifiableObservableList(rows),
+      created once and kept in a field. It can't be changed through the returned list, so
+      nothing internal is exposed. Creating it per call instead would break the view: the
+      wrapper follows the real list only through a weak listener.
+    -->
+    <Match>
+        <Class name="com.sonorune.app.ui.recentlyplayed.RecentlyPlayedViewModel"/>
+        <Method name="rows"/>
+        <Bug pattern="EI_EXPOSE_REP"/>
+    </Match>
+    <!--
+      SonoruneApplication.start(Stage) keeps the main window that JavaFX hands it, so it can hide
+      the window to the system tray and show it again (ADR 0012). Managing that window is the
+      application class's job; nothing outside it can reach the field.
+    -->
+    <Match>
+        <Class name="com.sonorune.app.SonoruneApplication"/>
+        <Field name="window"/>
+        <Bug pattern="EI_EXPOSE_REP2"/>
+    </Match>
 </FindBugsFilter>

@@ -19,13 +19,14 @@ On 2026-12-03 it was decided to include the card in the **first release**, not a
 
 **Rendering**
 
-- Sonorune renders the card itself, in Java, in a new `infrastructure.github` package. The existing design is ported exactly: the 900×620 layout, colors, fonts, coordinates, and "currently listening" and "recently played" sections. There is no Node.js dependency and no Last.fm API key.
+- Sonorune renders the card itself, in Java, in a new `infrastructure.github` package. The existing **layout** is ported exactly: the 900×620 size, fonts, coordinates, and "currently listening" and "recently played" sections. There is no Node.js dependency and no Last.fm API key.
+- **The card's colors match the app** (decided 2026-12-04): the six colors of ADR 0011 (record gray `#97867f`, cream `#f6f2e7`, teal `#273a3e`, brown `#56453b`, peach `#e0c0b1`, orange `#b06419`) replace the card's current palette, mapped role by role as in the app (for example, main text teal and secondary text brown on cream, cream text on teal), with the same contrast rules. The exact mapping onto the card's elements is agreed with the maintainer, with a rendered preview, when the card is built in M9.
 - Data comes from `ListeningEventRepository.findMostRecent` (`RecentPlay`, [ADR 0006](0006-domain-model-and-schema.md)) and from the in-memory now-playing state (M5).
 - The top section shows the now-playing track if there is a current one, otherwise the most recent play. The list shows the five most recent plays, excluding the now-playing track, as the current script does.
 - Artwork is read from Sonorune's artwork cache (M6) and embedded as a base64 data URI. It must be embedded, because GitHub's image proxy doesn't load external images inside an SVG. Without artwork, the existing "♫" placeholder is shown.
 - **Every piece of text is XML-escaped** before it goes into the SVG (`&`, `<`, `>`, `"`, `'`). Song titles and artist names come from the web, so this prevents broken or injected markup. Escaping and truncation are unit-tested.
 - Each row links to a **YouTube Music search** for its title and artist (`https://music.youtube.com/search?q=<url-encoded "title artist">`). It doesn't use the stored video ID, because the spike showed that ID can belong to a different song during track changes.
-- The watermark text is a **setting that defaults to empty** (no watermark). The maintainer sets it to "AG".
+- **The Sonorune logo replaces the "AG" initials** (decided 2026-12-04): the card shows the logo mark (`images/logo.png`, ADR 0011) where the initials were, embedded as a base64 data URI like the artwork. There is no watermark text setting.
 
 **"Listening now"**
 
@@ -47,7 +48,8 @@ On 2026-12-03 it was decided to include the card in the **first release**, not a
 
 ## Consequences
 
-- The card only updates while Sonorune is running, the same limit as recording plays. It strengthens the case for background or system-tray operation (still an open decision).
+- The card's design was first kept exactly as it is (2026-12-03). On 2026-12-04 the maintainer decided to keep its **layout** but use **the app's colors** and **the Sonorune logo instead of the initials** (see Rendering). User-selectable style options remain a later feature, after the first release.
+- The card only updates while Sonorune is running, the same limit as recording plays. The opt-in `runInBackground` setting (ADR 0012) keeps it running with the window closed.
 - The profile repository gets up to about six commits an hour while listening, and none while idle.
 - The card publicly shows what the user listens to. That's the purpose of the feature, so it is strictly opt-in.
 - The SVG design now lives in Sonorune's code. Changing the look means changing Java code and its tests, not the profile repository's script.

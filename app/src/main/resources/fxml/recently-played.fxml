@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.layout.VBox?>
+
+<!-- The five most recent plays, separated by thin lines, or a message (ADR 0011). -->
+<VBox xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1"
+      fx:controller="com.sonorune.app.ui.recentlyplayed.RecentlyPlayedController"
+      styleClass="recently-played">
+    <Label text="Recently played" styleClass="section-heading"/>
+    <VBox fx:id="rows" styleClass="rows"/>
+    <Label fx:id="message" styleClass="list-message" wrapText="true"/>
+</VBox>
