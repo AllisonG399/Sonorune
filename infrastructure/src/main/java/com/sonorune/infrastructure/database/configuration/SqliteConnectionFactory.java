@@ -30,6 +30,8 @@ public final class SqliteConnectionFactory {
     private static final int BUSY_TIMEOUT_MILLIS = 5_000;
 
     private final Path databaseFile;
+    // Why the history may not be touched right now (damaged or unavailable); null when it may.
+    private volatile String closedBecause;
 
     /**
      * Creates a factory for the given database file. Nothing is opened or created yet.
@@ -50,6 +52,10 @@ public final class SqliteConnectionFactory {
      * @throws SQLException if the directory can't be created or the database can't be opened
      */
     public Connection open() throws SQLException {
+        String reason = closedBecause;
+        if (reason != null) {
+            throw new SQLException("the listening history is closed: " + reason);
+        }
         createDirectoryIfMissing();
         Connection connection = DriverManager.getConnection(jdbcUrl());
         try (Statement statement = connection.createStatement()) {
@@ -60,6 +66,50 @@ public final class SqliteConnectionFactory {
             throw e;
         }
         return connection;
+    }
+
+    /**
+     * Opens a configured connection even while the history is closed, for checking, backing up, and
+     * repairing the database itself (ADR 0016). Never for reading or writing plays.
+     *
+     * @return an open connection; the caller must close it
+     * @throws SQLException if the database can't be opened
+     */
+    Connection openForMaintenance() throws SQLException {
+        createDirectoryIfMissing();
+        Connection connection = DriverManager.getConnection(jdbcUrl());
+        try (Statement statement = connection.createStatement()) {
+            statement.execute("PRAGMA busy_timeout = " + BUSY_TIMEOUT_MILLIS);
+        } catch (SQLException e) {
+            connection.close();
+            throw e;
+        }
+        return connection;
+    }
+
+    /**
+     * Closes the history to every repository (M8): from now on, {@link #open()} fails, so a damaged
+     * database isn't written to and new plays are kept as pending plays instead (ADR 0016).
+     *
+     * @param reason why, for the log and error messages
+     * @throws NullPointerException if {@code reason} is null
+     */
+    public void close(String reason) {
+        closedBecause = Objects.requireNonNull(reason, "reason must not be null");
+    }
+
+    /** Opens the history to the repositories again, once the database is fine (ADR 0016). */
+    public void reopen() {
+        closedBecause = null;
+    }
+
+    /**
+     * Returns the database file.
+     *
+     * @return the absolute path of the SQLite file; it may not exist yet
+     */
+    public Path databaseFile() {
+        return databaseFile;
     }
 
     /**

@@ -11,6 +11,7 @@ import java.util.Locale;
 import java.util.Objects;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -42,6 +43,7 @@ public final class WebhookReceiver implements AutoCloseable {
     static final int TIMEOUT_SECONDS = 10;
 
     private static final Logger LOG = LoggerFactory.getLogger(WebhookReceiver.class);
+    static final int STOP_GRACE_SECONDS = 2;
     private static final int HANDLER_THREADS = 2;
 
     static {
@@ -124,15 +126,28 @@ public final class WebhookReceiver implements AutoCloseable {
         return URI.create("http://127.0.0.1:" + port() + PATH_PREFIX + token.value());
     }
 
-    /** Stops listening. Requests in progress are cut off. Does nothing if not running. */
+    /**
+     * Stops listening. New requests are refused at once; requests in progress get up to {@value
+     * #STOP_GRACE_SECONDS} seconds to finish, so a scrobble arriving while Sonorune quits is still
+     * saved and answered (M8). Does nothing if not running.
+     */
     @Override
     public void close() {
         synchronized (lock) {
             if (server == null) {
                 return;
             }
-            server.stop(0);
-            executor.shutdownNow();
+            server.stop(STOP_GRACE_SECONDS); // returns early once nothing is in progress
+            executor.shutdown();
+            try {
+                if (!executor.awaitTermination(STOP_GRACE_SECONDS, TimeUnit.SECONDS)) {
+                    LOG.warn("A webhook request didn't finish in time and was cut off");
+                    executor.shutdownNow();
+                }
+            } catch (InterruptedException e) {
+                executor.shutdownNow();
+                Thread.currentThread().interrupt();
+            }
             server = null;
             executor = null;
             LOG.info("Web Scrobbler receiver stopped");

@@ -241,6 +241,65 @@ class RecentlyPlayedViewModelTest {
         assertThat(history.reads).isEqualTo(1); // without reading the history again
     }
 
+    // --- a damaged or unavailable history (ADR 0016) ---
+
+    @Test
+    void showsADatabaseProblemInsteadOfTheList() {
+        history.plays = List.of(mars(NOW));
+        load();
+
+        viewModel.showDatabaseProblem("The history is damaged.");
+
+        assertThat(viewModel.stateProperty().get()).isEqualTo(State.ERROR);
+        assertThat(viewModel.messageProperty().get()).isEqualTo("The history is damaged.");
+        assertThat(viewModel.rows()).isEmpty();
+    }
+
+    @Test
+    void doesNotReadTheHistoryWhileItHasAProblem() {
+        viewModel.showDatabaseProblem("The history is damaged.");
+
+        viewModel.reload();
+        listWorker.runAll();
+        uiThread.runAll();
+
+        assertThat(history.reads).isZero();
+        assertThat(viewModel.messageProperty().get()).isEqualTo("The history is damaged.");
+    }
+
+    @Test
+    void keepsTheSpecificMessageIfAReadFailsMeanwhile() {
+        history.failure = new RepositoryException("closed");
+        viewModel.reload(); // already on its way when the problem is reported
+        viewModel.showDatabaseProblem("The history is damaged.");
+
+        listWorker.runAll();
+        uiThread.runAll();
+
+        assertThat(viewModel.messageProperty().get()).isEqualTo("The history is damaged.");
+    }
+
+    @Test
+    void loadsTheListOnceTheHistoryWorksAgain() {
+        viewModel.showDatabaseProblem("The history is unavailable.");
+        history.plays = List.of(mars(NOW));
+
+        viewModel.clearDatabaseProblem();
+        listWorker.runAll();
+        uiThread.runAll();
+
+        assertThat(viewModel.stateProperty().get()).isEqualTo(State.CONTENT);
+        assertThat(viewModel.rows()).hasSize(1);
+    }
+
+    @Test
+    void clearingWithoutAProblemChangesNothing() {
+        viewModel.clearDatabaseProblem();
+
+        assertThat(history.reads).isZero();
+        assertThat(viewModel.stateProperty().get()).isEqualTo(State.LOADING);
+    }
+
     @Test
     void doesNotLetTheViewChangeTheList() {
         history.plays = List.of(mars(NOW));

@@ -28,7 +28,8 @@ Running in the background, with the window closed and an icon in the system tray
   - a **Don't remind me again** checkbox, which applies to either button
 - Closing the notice itself, or pressing Escape, cancels: the window stays open.
 - Without a system tray, the notice offers only **Quit**.
-- The notice should not appear when the system shuts down or the user logs out. This depends on how JavaFX reports a logoff and is checked by hand in the M7 real-use check.
+- The notice doesn't appear when the system shuts down or the user logs out, so it can never block either. *Verified in M8* by sending Windows' session-end messages (`WM_QUERYENDSESSION`, `WM_ENDSESSION` with `ENDSESSION_LOGOFF`) to every window of a test copy, with the setting off (window open) and on (window hidden in the tray): every window allowed the session to end, the notice never appeared, and the program exited by itself within seconds.
+- **Ending with the session.** A logoff or shutdown ends Sonorune without JavaFX's `stop()`. A JVM shutdown hook therefore closes the webhook receiver anyway, and the log says "Sonorune is being closed by the system". The receiver stops gracefully on every quit: new requests are refused, and a request in progress gets up to 2 seconds to finish, so a scrobble arriving at that moment is still saved and answered. Whatever is cut off, the data stays consistent, because every write is atomic: SQLite transactions, the forced pending-plays line (ADR 0015), and the atomic writes of settings and covers.
 
 **When the setting is on**
 

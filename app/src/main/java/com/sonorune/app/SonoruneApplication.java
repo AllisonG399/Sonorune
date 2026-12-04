@@ -10,6 +10,10 @@ import com.sonorune.app.ui.common.HeaderController;
 import com.sonorune.app.ui.common.ImageLoading;
 import com.sonorune.app.ui.common.Logo;
 import com.sonorune.app.ui.common.RefreshOnNewPlay;
+import com.sonorune.app.ui.errors.ErrorBannerController;
+import com.sonorune.app.ui.errors.ErrorBannerViewModel;
+import com.sonorune.app.ui.errors.UncaughtErrorHandler;
+import com.sonorune.app.ui.logs.LogFolderController;
 import com.sonorune.app.ui.recentlyplayed.NowPlayingController;
 import com.sonorune.app.ui.recentlyplayed.NowPlayingViewModel;
 import com.sonorune.app.ui.recentlyplayed.RecentlyPlayedController;
@@ -18,14 +22,18 @@ import com.sonorune.app.ui.recentlyplayed.RelativeTimeFormatter;
 import com.sonorune.app.ui.webhook.WebhookUrlController;
 import com.sonorune.app.ui.webhook.WebhookUrlViewModel;
 import com.sonorune.infrastructure.filesystem.BackgroundSettings;
+import com.sonorune.infrastructure.filesystem.SingleInstance;
 import java.io.IOException;
 import java.net.URI;
 import java.net.URL;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.time.Clock;
 import java.util.Objects;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 import javafx.application.Application;
 import javafx.application.Platform;
 import javafx.concurrent.Task;
@@ -68,6 +76,7 @@ public final class SonoruneApplication extends Application {
     private final ExecutorService coverWorker = singleDaemonThread("sonorune-covers");
     private final ExecutorService settingsWorker = singleDaemonThread("sonorune-settings");
 
+    private final ErrorBannerViewModel errorBanner = new ErrorBannerViewModel();
     private final WebhookUrlViewModel webhookUrl = new WebhookUrlViewModel();
     private final RecentlyPlayedViewModel recentlyPlayed =
             new RecentlyPlayedViewModel(
@@ -91,12 +100,42 @@ public final class SonoruneApplication extends Application {
             new SystemTrayIcon(
                     () -> Platform.runLater(this::showWindow), () -> Platform.runLater(this::quit));
 
+    // Set by Launcher before JavaFX starts the application; null when started another way (an IDE).
+    private static volatile SingleInstance singleInstance;
+
     private Stage window;
+    // Set once shutting down has begun, by Quit or by the system (logoff, shutdown): only once.
+    private final AtomicBoolean shuttingDown = new AtomicBoolean();
+
+    /**
+     * Hands over the single-instance lock that {@link Launcher} acquired, so this application can
+     * answer a second launch by showing its window, and release the lock when it quits.
+     *
+     * @param instance the held lock, or null if there is none
+     */
+    static void useSingleInstance(SingleInstance instance) {
+        singleInstance = instance;
+    }
 
     @Override
     public void start(Stage stage) throws IOException {
+        LOG.info(
+                "Sonorune starting (Java {}, {} {})",
+                System.getProperty("java.version"),
+                System.getProperty("os.name"),
+                System.getProperty("os.version"));
         window = stage;
         Platform.setImplicitExit(false); // hiding the window to the tray must not quit
+        // The crash safety net, now with the banner: an error in the window is logged and shown.
+        UncaughtErrorHandler errors =
+                new UncaughtErrorHandler(
+                        Platform::isFxApplicationThread, Platform::runLater, errorBanner::show);
+        Thread.setDefaultUncaughtExceptionHandler(errors);
+        Thread.currentThread().setUncaughtExceptionHandler(errors);
+        // When Windows logs off or shuts down, the program ends without JavaFX's stop(): close
+        // the receiver properly anyway, so a scrobble in progress still finishes (ADR 0012).
+        Runtime.getRuntime()
+                .addShutdownHook(new Thread(this::shutDownBySystem, "sonorune-shutdown"));
         FXMLLoader loader = new FXMLLoader(resource("/fxml/main-view.fxml"));
         loader.setControllerFactory(this::createController);
         Parent root = loader.load();
@@ -126,6 +165,15 @@ public final class SonoruneApplication extends Application {
         // Live updates (Observer): each new play reloads the list; the now-playing panel follows
         // the list's first row on its next refresh.
         services.addPlayListener(new RefreshOnNewPlay(Platform::runLater, recentlyPlayed::reload));
+        // A damaged or unavailable history is explained in place of the list (ADR 0016).
+        services.addDatabaseStatusListener(
+                status ->
+                        Platform.runLater(
+                                () ->
+                                        AppServices.describeDatabaseProblem(status)
+                                                .ifPresentOrElse(
+                                                        recentlyPlayed::showDatabaseProblem,
+                                                        recentlyPlayed::clearDatabaseProblem)));
         // First start: with no history yet, open the setup so the webhook URL is in view.
         recentlyPlayed
                 .stateProperty()
@@ -138,13 +186,25 @@ public final class SonoruneApplication extends Application {
         background.runInBackgroundProperty().addListener((observable, was, is) -> updateTray());
         background.trayAvailableProperty().addListener((observable, was, is) -> updateTray());
         loadBackgroundSettings();
+        SingleInstance instance = singleInstance;
+        if (instance != null) {
+            // A second launch asks for the window: bring it back, even from the tray.
+            instance.onShowRequested(() -> Platform.runLater(this::showWindow));
+        }
         startServicesInBackground();
     }
 
     /** Called by JavaFX after {@link Platform#exit()}. */
     @Override
     public void stop() {
+        if (!shuttingDown.compareAndSet(false, true)) {
+            return;
+        }
         services.close();
+        SingleInstance instance = singleInstance;
+        if (instance != null) {
+            instance.close(); // after the receiver: a new Sonorune may start now
+        }
         historyWorker.shutdownNow();
         coverWorker.shutdownNow();
         // Let a last settings save (for example "Don't remind me again") finish.
@@ -155,6 +215,19 @@ public final class SonoruneApplication extends Application {
             }
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
+        }
+    }
+
+    /** Runs when the program ends for any reason; does the essentials unless stop() already ran. */
+    private void shutDownBySystem() {
+        if (!shuttingDown.compareAndSet(false, true)) {
+            return; // a normal quit: stop() has done everything
+        }
+        LOG.info("Sonorune is being closed by the system (for example, Windows is logging off)");
+        services.close(); // lets a scrobble in progress finish, then stops
+        SingleInstance instance = singleInstance;
+        if (instance != null) {
+            instance.close();
         }
     }
 
@@ -202,6 +275,19 @@ public final class SonoruneApplication extends Application {
             Thread.currentThread().interrupt();
         }
         Platform.exit();
+    }
+
+    /** Opens the log folder in the system's file manager, creating it first if needed. */
+    private void openLogFolder() {
+        Path logs = services.logDirectory();
+        BackgroundRunner.deliveringToFxThread(settingsWorker)
+                .run(
+                        "Opening the log folder",
+                        () -> Files.createDirectories(logs).toUri().toString(),
+                        getHostServices()::showDocument,
+                        failure -> {
+                            // Already logged; nothing else to show.
+                        });
     }
 
     private void updateTray() {
@@ -260,6 +346,9 @@ public final class SonoruneApplication extends Application {
 
     /** Builds controllers with their dependencies; FXML only names the controller class. */
     private Object createController(Class<?> type) {
+        if (type == ErrorBannerController.class) {
+            return new ErrorBannerController(errorBanner);
+        }
         if (type == HeaderController.class) {
             return new HeaderController();
         }
@@ -274,6 +363,9 @@ public final class SonoruneApplication extends Application {
         }
         if (type == BackgroundController.class) {
             return new BackgroundController(background);
+        }
+        if (type == LogFolderController.class) {
+            return new LogFolderController(this::openLogFolder);
         }
         throw new IllegalArgumentException("No controller registered for " + type.getName());
     }

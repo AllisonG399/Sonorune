@@ -28,6 +28,9 @@ public final class AppDataPaths {
     private static final String APP_NAME_LINUX = "sonorune";
     private static final String DATABASE_FILE_NAME = "sonorune.db";
     private static final String ARTWORK_DIRECTORY_NAME = "artwork";
+    private static final String LOG_DIRECTORY_NAME = "logs";
+    private static final String PENDING_PLAYS_FILE_NAME = "pending-plays.jsonl";
+    private static final String BACKUP_DIRECTORY_NAME = "backups";
 
     private final String osName; // Which OS's rules to use
     private final Map<String, String> environment; // To look up LOCALAPPDATA or XDG_DATA_HOME
@@ -94,6 +97,36 @@ public final class AppDataPaths {
      */
     public Path artworkCacheDirectory() {
         return dataDirectory().resolve(ARTWORK_DIRECTORY_NAME);
+    }
+
+    /**
+     * Returns the folder for Sonorune's log files inside the {@link #dataDirectory() data
+     * directory} (ADR 0013). It may not exist yet; the logging library creates it.
+     *
+     * @return the log folder
+     */
+    public Path logDirectory() {
+        return dataDirectory().resolve(LOG_DIRECTORY_NAME);
+    }
+
+    /**
+     * Returns the file of plays waiting to be saved to the history, inside the {@link
+     * #dataDirectory() data directory}. It exists only while plays are waiting.
+     *
+     * @return the pending plays file
+     */
+    public Path pendingPlaysFile() {
+        return dataDirectory().resolve(PENDING_PLAYS_FILE_NAME);
+    }
+
+    /**
+     * Returns the folder for database backups made before schema upgrades (ADR 0016). It may not
+     * exist yet.
+     *
+     * @return the backup folder
+     */
+    public Path backupDirectory() {
+        return dataDirectory().resolve(BACKUP_DIRECTORY_NAME);
     }
 
     private Path windowsDirectory() {

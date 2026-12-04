@@ -95,6 +95,11 @@ class HttpArtworkProviderTest {
     }
 
     @Test
+    void givesUpOnARedirectWithoutALocation() {
+        assertThat(provider.download(url("/redirect-nowhere"))).isEmpty();
+    }
+
+    @Test
     void givesUpAfterTooManyRedirects() {
         assertThat(provider.download(url("/redirect-loop"))).isEmpty();
         assertThat(requests).hasValue(HttpArtworkProvider.MAX_REDIRECTS + 1);
@@ -173,6 +178,7 @@ class HttpArtworkProviderTest {
                 case "/redirect-to-cover" -> redirect(exchange, "/redirect-target");
                 case "/redirect-to-evil" -> redirect(exchange, "http://evil.example/cover.jpg");
                 case "/redirect-loop" -> redirect(exchange, "/redirect-loop");
+                case "/redirect-nowhere" -> exchange.sendResponseHeaders(302, -1); // no Location
                 case "/html-claiming-jpeg" ->
                         send(
                                 exchange,

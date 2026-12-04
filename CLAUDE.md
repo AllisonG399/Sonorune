@@ -16,7 +16,8 @@ Guidance for Claude Code when working in this repository.
 
 - Phase 1 (Project Foundation, M1) is complete: Gradle multi-module build, package layout, the JavaFX entry point and window, Spotless, SpotBugs, JaCoCo, CI, Dependabot, the [architecture overview](docs/architecture/overview.md), ADRs 0001–0004, and the community files.
 - The Web Scrobbler localhost spike and M2–M6 are merged: the backend receives, deduplicates, and saves plays, and caches their covers.
-- M7 (the desktop window) is complete on `feat/recently-played-ui` and verified in real use (2026-12-04): the now-playing panel and the five most recent plays with covers ([ADR 0011](docs/decisions/0011-desktop-ui-design.md)), live updates, the collapsible Settings section, and running in the background with a tray icon ([ADR 0012](docs/decisions/0012-background-operation.md)). Next: M8 (reliability), then M9 (the GitHub card).
+- M7 (the desktop window) is complete on `feat/recently-played-ui` and verified in real use (2026-12-04): the now-playing panel and the five most recent plays with covers ([ADR 0011](docs/decisions/0011-desktop-ui-design.md)), live updates, the collapsible Settings section, and running in the background with a tray icon ([ADR 0012](docs/decisions/0012-background-operation.md)). Merged.
+- M8 (reliability) is complete on `feat/reliability` (2026-12-04): a rotating log file and crash safety net (ADR 0013), only one Sonorune at a time (ADR 0014), pending plays so no scrobble is lost (ADR 0015), database integrity checks, backups before upgrades, and receiving even when the history can't be used (ADR 0016), a safe logoff/shutdown (ADR 0012), and failure-path tests. Next: M9 (the GitHub card).
 - Work through phases and milestones in order. Finish and validate each milestone before starting unrelated features.
 
 ## Tech Stack
@@ -27,11 +28,11 @@ Guidance for Claude Code when working in this repository.
 | UI | JavaFX 21 LTS + FXML + JavaFX CSS (`org.openjfx.javafxplugin`, `app` only) |
 | Build | Gradle 9 wrapper, **Kotlin DSL** (`*.gradle.kts`), multi-module, versions in `gradle/libs.versions.toml`, shared config in the `buildSrc` convention plugin `sonorune.java-conventions` |
 | DB | SQLite via plain JDBC (no ORM, no HikariCP) |
-| Migrations | Flyway (`infrastructure/src/main/resources/db/migration`) |
+| Migrations | Flyway (`infrastructure/src/main/resources/db/migration`); `DatabaseSetup` checks integrity first and backs up to `backups/` before any upgrade ([ADR 0016](docs/decisions/0016-database-health.md)) |
 | HTTP out | `java.net.http.HttpClient` |
 | HTTP in | JDK lightweight HTTP server (`com.sun.net.httpserver`) |
 | JSON | Jackson **3** (`tools.jackson.*`, unchecked exceptions), `infrastructure` only; typed DTO records, unknown fields ignored ([ADR 0009](docs/decisions/0009-json-parsing-with-jackson-3.md)) |
-| Logging | SLF4J + Logback |
+| Logging | SLF4J + Logback: a rotating file in `logs/` in the data folder (1 MB per file, 14 days, 5 MB total) plus the console ([ADR 0013](docs/decisions/0013-logging.md)) |
 | Tests | JUnit Jupiter (JUnit 6 platform), Mockito (attached as a javaagent), AssertJ, JaCoCo |
 | Quality | Spotless with google-java-format **AOSP style (4-space indent)**, pinned to 1.28.0 (newer versions fail in Spotless). SpotBugs on main code only; any finding fails the build. Suppressions go in `config/spotbugs/exclude.xml` with a reason |
 | CI | GitHub Actions (`.github/workflows/ci.yml`: spotlessCheck + build on JDK 21), Dependabot weekly (targets `develop`) |
@@ -94,9 +95,9 @@ Web Scrobbler → `POST http://127.0.0.1:<port>/webhook/webscrobbler/<token>` �
 - Reference: https://github.com/web-scrobbler/web-scrobbler/wiki/Webhook-API
 - Verified behaviour, payload fields, field mapping and quirks: [docs/integrations/web-scrobbler.md](docs/integrations/web-scrobbler.md). Decisions: [ADR 0005](docs/decisions/0005-webscrobbler-webhook-delivery-and-auth.md). Real sanitised payloads: `infrastructure/src/test/resources/webscrobbler/`. Use these, not the wiki, as the source of truth (for example, the wiki's `connectorLabel` doesn't exist; use `connector.id`).
 - **Auth:** a random 128-bit token in the URL path (constant-time compare, wrong token → 404), plus rejecting any non-extension `Origin`. Never log the token.
-- **Reply timing (ADR 0008):** a `scrobble` is saved to SQLite *before* replying: 200 if saved or a duplicate, 500 if the save failed, 200 (logged) for unusable metadata. `nowplaying`/`paused`/`resumedplaying` update memory and get 200 immediately; unknown events get 200; malformed JSON gets 400. **Never download artwork or publish the card before responding.**
+- **Reply timing (ADR 0008):** a `scrobble` is saved to SQLite *before* replying: 200 if saved or a duplicate; if SQLite fails, the play is kept in `pending-plays.jsonl` and saved later, also 200 (ADR 0015); 500 only if it can't even be kept; 200 (logged) for unusable metadata. `nowplaying`/`paused`/`resumedplaying` update memory and get 200 immediately; unknown events get 200; malformed JSON gets 400. **Never download artwork or publish the card before responding.**
 - Settings live in `sonorune.properties` in the data folder (`java.util.Properties`, written atomically). The webhook URL is shown in the main window with a Copy button, never in logs.
-- **Web Scrobbler never retries.** A validated `scrobble` must be persisted, never dropped by downstream failures. Plays made while Sonorune isn't running are lost; the "Keep recording when the window is closed" setting (`background.enabled`, ADR 0012, off by default) keeps it recording in the system tray. With it off, closing first shows a notice that recording stops.
+- **Web Scrobbler never retries.** A validated `scrobble` must be persisted, never dropped by downstream failures. `PlayRecorder` keeps a play the history can't take in the pending store and retries at startup and every 5 minutes (ADR 0015). Plays made while Sonorune isn't running are lost; the "Keep recording when the window is closed" setting (`background.enabled`, ADR 0012, off by default) keeps it recording in the system tray. With it off, closing first shows a notice that recording stops.
 - The first `nowplaying` after a track change mixes two songs' metadata. Only the latest playback event (by `time`) counts, and it's never persisted: `PlaybackTracker` keeps it in memory and expires it after the song's duration (or 10 minutes) without news.
 - `PlayListener`s (Observer) are told about each new play on the webhook thread, before the reply: they must return quickly and hand real work to another thread.
 - Always decode bodies as UTF-8; there's no charset in `Content-Type`.
@@ -128,7 +129,7 @@ Network, DB, and image work must never run on the JavaFX Application Thread. Use
 
 - OOP and SOLID: focused single-responsibility classes, small interfaces (for example, artwork retrieval and caching are separate interfaces), composition over inheritance, constructor injection, and minimal static or global state.
 - Use patterns where they solve a real problem: Repository, Adapter (Web Scrobbler), Strategy (artwork providers), Observer (UI refresh on a new event), MVVM. Don't add patterns just for show.
-- Never swallow exceptions silently. Log actionable context through SLF4J.
+- Never swallow exceptions silently. Log actionable context through SLF4J. As a last resort, `UncaughtErrorHandler` logs anything no code caught on any thread and shows a banner for errors on the JavaFX thread (ADR 0013); it is a safety net, not a substitute for handling expected failures.
 - Document public APIs and important interfaces with Javadoc.
 - Formatting is enforced by Spotless. Run it before committing.
 
@@ -137,7 +138,7 @@ Network, DB, and image work must never run on the JavaFX Application Thread. Use
 - Write tests alongside features, not afterward. Cover failure paths, not just the happy path.
 - Unit tests cover domain models, normalization, event processing, dedup, timestamp ordering, recent-five selection, and artwork selection.
 - Integration tests cover JDBC repos with migrations, webhook parsing, and artwork caching. **Always use an isolated temp DB or directory, never the user's real data.**
-- Treat coverage as an indicator, not a target.
+- Treat coverage as an indicator, not a target. JavaFX views, controllers, the tray, and startup wiring are not unit-tested on purpose (their logic is in tested view models and services); check them in a real window run with its own data folder and port (development guide), never against the user's real data.
 
 ## Commands
 
@@ -175,7 +176,7 @@ Confirm these with the user and record each one as an ADR. Don't assume an answe
 - GitHub music card: **decided 2026-12-03 to include it in the first release** (it shows the last 5 plays on the user's GitHub profile). **Decided 2026-12-04:** keep its layout, but use the app's six colors and show the Sonorune logo instead of the "AG" initials (ADR 0007); the exact color mapping is agreed with a preview in M9. Design agreed in [ADR 0007](docs/decisions/0007-github-music-card.md) (Proposed): render the existing SVG design in Java, push to the profile repo via the GitHub API at most every 10 minutes and only when changed, token in OS secure storage, off by default.
 - JPMS / `module-info.java` for jpackage (revisit in Phase 8)
 
-Settled (see `docs/decisions/`): the three-module layout and Kotlin DSL (0001), Java 21 + JavaFX 21 LTS (0002), SQLite + JDBC + Flyway (0003), the MIT license (0004), Web Scrobbler webhook delivery and auth (0005), the domain model, identity rules and database schema (0006), webhook receiver behaviour and settings (0008), JSON parsing with Jackson 3 (0009), artwork download and caching (0010), the desktop UI design (0011), and running in the background as an opt-in setting with a tray icon, start at login later (0012). Proposed: the GitHub music card (0007).
+Settled (see `docs/decisions/`): the three-module layout and Kotlin DSL (0001), Java 21 + JavaFX 21 LTS (0002), SQLite + JDBC + Flyway (0003), the MIT license (0004), Web Scrobbler webhook delivery and auth (0005), the domain model, identity rules and database schema (0006), webhook receiver behaviour and settings (0008), JSON parsing with Jackson 3 (0009), artwork download and caching (0010), the desktop UI design (0011), running in the background as an opt-in setting with a tray icon, start at login later (0012), log files plus the crash safety net (0013), only one Sonorune at a time, a second launch showing the running one (0014), pending plays so no scrobble is lost (0015), and database health: integrity check, backup before upgrades, receiving even when the history can't be used (0016). Proposed: the GitHub music card (0007).
 
 ## Third-Party Rights
 

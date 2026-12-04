@@ -7,8 +7,8 @@
 <?import javafx.scene.layout.Region?>
 <?import javafx.scene.layout.VBox?>
 
-<!-- The collapsible settings section (ADR 0008, 0011, 0012): the Web Scrobbler webhook URL and
-     running in the background. -->
+<!-- The collapsible settings section (ADR 0008, 0011, 0012, 0013): the Web Scrobbler webhook
+     URL, running in the background, and the log files. -->
 <VBox xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1"
       fx:controller="com.sonorune.app.ui.webhook.WebhookUrlController"
       styleClass="setup">
@@ -24,5 +24,7 @@
         <Label fx:id="statusLabel" wrapText="true" styleClass="webhook-status"/>
         <Region styleClass="setting-divider"/>
         <fx:include source="background.fxml"/>
+        <Region styleClass="setting-divider"/>
+        <fx:include source="log-folder.fxml"/>
     </VBox>
 </VBox>

@@ -16,3 +16,7 @@ Each significant decision is recorded as `NNNN-short-title.md` with these sectio
 | [0010](0010-artwork-download-and-cache.md) | Downloading and caching album artwork | Accepted |
 | [0011](0011-desktop-ui-design.md) | Desktop UI design | Accepted |
 | [0012](0012-background-operation.md) | Running in the background | Accepted |
+| [0013](0013-logging.md) | Log files and unexpected errors | Accepted |
+| [0014](0014-single-instance.md) | Only one Sonorune at a time | Accepted |
+| [0015](0015-pending-plays.md) | Never lose a scrobble: pending plays | Accepted |
+| [0016](0016-database-health.md) | Database health: integrity check, backups, and keeping on receiving | Accepted |
