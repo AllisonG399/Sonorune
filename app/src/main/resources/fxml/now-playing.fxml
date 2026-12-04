@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.StackPane?>
+<?import javafx.scene.layout.VBox?>
+
+<!-- The now-playing panel: the live song, or the latest play (ADR 0011). -->
+<HBox xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1"
+      fx:controller="com.sonorune.app.ui.recentlyplayed.NowPlayingController"
+      fx:id="panel" styleClass="now-playing">
+    <StackPane fx:id="coverSlot"/>
+    <VBox styleClass="now-playing-text" HBox.hgrow="ALWAYS" minWidth="0">
+        <HBox styleClass="now-playing-status">
+            <Label fx:id="dot" text="●" styleClass="now-playing-dot"/>
+            <Label fx:id="label" styleClass="now-playing-label"/>
+        </HBox>
+        <Label fx:id="title" styleClass="now-playing-title" wrapText="true"/>
+        <Label fx:id="subtitle" styleClass="now-playing-subtitle" wrapText="true"/>
+    </VBox>
+</HBox>
