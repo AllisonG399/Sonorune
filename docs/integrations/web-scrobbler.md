@@ -86,6 +86,7 @@ Empty or whitespace-only strings count as absent. Values are never invented. `We
 - **No delivery guarantee.** There are no retries and no catch-up after downtime.
 - **Occasionally nothing is sent.** In one session (2026-12-03), Web Scrobbler sent the first scrobble and then nothing for a repeat and a following song, while Sonorune was running and answering normally. The cause is unknown and wasn't reproducible: the next session, with the same songs, delivered every scrobble. Sonorune logs `Received a '<event>' webhook` for every event, so a missing line shows that Web Scrobbler didn't send it.
 - **Verified end to end (2026-12-03):** four plays of one song were saved as one track with four plays, each with its own start time. Every scrobble arrived exactly halfway through its song.
+- **Artwork verified end to end (2026-12-03, M6):** the cover of a newly saved play was downloaded from `yt3.googleusercontent.com` in the background and cached as a complete 544×544 JPEG, once for three plays of the song.
 
 ## Test fixtures
 

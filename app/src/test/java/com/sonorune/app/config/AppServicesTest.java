@@ -3,7 +3,9 @@ package com.sonorune.app.config;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.sonorune.core.domain.model.ArtworkImage;
 import com.sonorune.core.domain.model.RecentPlay;
+import com.sonorune.infrastructure.artwork.cache.FileArtworkCache;
 import com.sonorune.infrastructure.database.configuration.SqliteConnectionFactory;
 import com.sonorune.infrastructure.database.repository.JdbcListeningEventRepository;
 import com.sonorune.infrastructure.filesystem.AppDataPaths;
@@ -103,6 +105,25 @@ class AppServicesTest {
     @Test
     void closeIsSafeWhenStartNeverRan() {
         new AppServices(paths).close();
+    }
+
+    @Test
+    void artworkUsesTheCacheFolderInTheDataDirectory() throws Exception {
+        try (AppServices services = new AppServices(paths)) {
+            // A cover placed in the cache folder by hand is found without any download.
+            URI cover = URI.create("https://yt3.googleusercontent.com/test-cover");
+            Path stored =
+                    new FileArtworkCache(paths.artworkCacheDirectory())
+                            .store(
+                                    cover,
+                                    ArtworkImage.fromBytes(
+                                                    new byte[] {
+                                                        (byte) 0xFF, (byte) 0xD8, (byte) 0xFF
+                                                    })
+                                            .orElseThrow());
+
+            assertThat(services.artwork().cachedArtworkFor(cover)).contains(stored);
+        }
     }
 
     @Test
