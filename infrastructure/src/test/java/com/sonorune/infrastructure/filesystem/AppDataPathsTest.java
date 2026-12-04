@@ -103,6 +103,15 @@ class AppDataPathsTest {
         assertThat(paths.databaseFile()).isEqualTo(paths.dataDirectory().resolve("sonorune.db"));
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {"Windows 11", "Mac OS X", "Linux"})
+    void artworkCacheIsInsideTheDataDirectory(String osName) {
+        AppDataPaths paths = new AppDataPaths(osName, Map.of(), HOME);
+
+        assertThat(paths.artworkCacheDirectory())
+                .isEqualTo(paths.dataDirectory().resolve("artwork"));
+    }
+
     @Test
     void forCurrentSystemReturnsAnAbsoluteDirectory() {
         // Smoke test with the real machine's values; the exact path depends on the OS.
