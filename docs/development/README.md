@@ -38,7 +38,7 @@ Set-Content "$env:LOCALAPPDATA\Sonorune\sonorune.properties" "webhook.port=47399
 ./gradlew :app:run
 ```
 
-On macOS and Linux, set `XDG_DATA_HOME` (Linux) or run under another user account instead. If port 47321 is taken by another program, the window says so; change `webhook.port` in `sonorune.properties`.
+On macOS and Linux, set `XDG_DATA_HOME` (Linux) or run under another user account instead. Note that the GitHub card's token lives in the system's secure storage, which belongs to your user account, not to the data folder: a development copy sees your real token, so keep the card turned off in development copies unless you mean to publish. If port 47321 is taken by another program, the window says so; change `webhook.port` in `sonorune.properties`.
 
 To check what Sonorune receives, read the console or the log file:
 
@@ -47,6 +47,10 @@ To check what Sonorune receives, read the console or the log file:
 - `WARN` lines explain rejected requests (wrong token, web-page Origin, too large, malformed) and skipped plays (unusable metadata).
 
 If a song you played past its halfway point produced no `Received a 'scrobble' webhook` line, Web Scrobbler didn't send it. Check the song's status in the Web Scrobbler popup.
+
+## Version
+
+The version is set once, in `gradle.properties` (`0.1.0-SNAPSHOT` while developing; the plain number for a release). The build writes it into `sonorune-version.properties` in the app's resources, and `AppVersion` reads it for the log's first line and the "About" line at the bottom of Settings ([ADR 0018](../decisions/0018-packaging-and-release.md)).
 
 ## Tests
 
