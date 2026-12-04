@@ -17,7 +17,8 @@ Guidance for Claude Code when working in this repository.
 - Phase 1 (Project Foundation, M1) is complete: Gradle multi-module build, package layout, the JavaFX entry point and window, Spotless, SpotBugs, JaCoCo, CI, Dependabot, the [architecture overview](docs/architecture/overview.md), ADRs 0001–0004, and the community files.
 - The Web Scrobbler localhost spike and M2–M6 are merged: the backend receives, deduplicates, and saves plays, and caches their covers.
 - M7 (the desktop window) is complete on `feat/recently-played-ui` and verified in real use (2026-12-04): the now-playing panel and the five most recent plays with covers ([ADR 0011](docs/decisions/0011-desktop-ui-design.md)), live updates, the collapsible Settings section, and running in the background with a tray icon ([ADR 0012](docs/decisions/0012-background-operation.md)). Merged.
-- M8 (reliability) is complete on `feat/reliability` (2026-12-04): a rotating log file and crash safety net (ADR 0013), only one Sonorune at a time (ADR 0014), pending plays so no scrobble is lost (ADR 0015), database integrity checks, backups before upgrades, and receiving even when the history can't be used (ADR 0016), a safe logoff/shutdown (ADR 0012), and failure-path tests. Next: M9 (the GitHub card).
+- M8 (reliability) is complete on `feat/reliability` (2026-12-04): a rotating log file and crash safety net (ADR 0013), only one Sonorune at a time (ADR 0014), pending plays so no scrobble is lost (ADR 0015), database integrity checks, backups before upgrades, and receiving even when the history can't be used (ADR 0016), a safe logoff/shutdown (ADR 0012), and failure-path tests. Merged.
+- M9 (the GitHub card) is complete on `feat/github-card` and live on the maintainer's profile (2026-12-04): `BuildMusicCard`, the SVG renderer in Sonorune's design, `GitHubContentsPublisher`, `CardPublishingService` (at most every 10 minutes, only on change), the token in the system's secure storage via `java-keyring` (ADR 0017), and the "GitHub card" part of Settings ([ADR 0007](docs/decisions/0007-github-music-card.md), [card design](docs/integrations/github-card.md)). Next: M10 (release: jpackage installers, third-party notices, GitHub Releases).
 - Work through phases and milestones in order. Finish and validate each milestone before starting unrelated features.
 
 ## Tech Stack
@@ -31,6 +32,7 @@ Guidance for Claude Code when working in this repository.
 | Migrations | Flyway (`infrastructure/src/main/resources/db/migration`); `DatabaseSetup` checks integrity first and backs up to `backups/` before any upgrade ([ADR 0016](docs/decisions/0016-database-health.md)) |
 | HTTP out | `java.net.http.HttpClient` |
 | HTTP in | JDK lightweight HTTP server (`com.sun.net.httpserver`) |
+| Secure storage | `java-keyring` (Windows Credential Manager, macOS Keychain, Linux Secret Service) for the GitHub card token only, behind `CardTokenStore`, `infrastructure` only ([ADR 0017](docs/decisions/0017-token-storage.md)) |
 | JSON | Jackson **3** (`tools.jackson.*`, unchecked exceptions), `infrastructure` only; typed DTO records, unknown fields ignored ([ADR 0009](docs/decisions/0009-json-parsing-with-jackson-3.md)) |
 | Logging | SLF4J + Logback: a rotating file in `logs/` in the data folder (1 MB per file, 14 days, 5 MB total) plus the console ([ADR 0013](docs/decisions/0013-logging.md)) |
 | Tests | JUnit Jupiter (JUnit 6 platform), Mockito (attached as a javaagent), AssertJ, JaCoCo |
@@ -107,13 +109,13 @@ Web Scrobbler → `POST http://127.0.0.1:<port>/webhook/webscrobbler/<token>` �
 - Bind the receiver to `127.0.0.1` only, never `0.0.0.0`. Enforce a request size limit and timeouts, handle malformed JSON safely, and authenticate requests as described in ADR 0005 (64 KiB body limit).
 - Use prepared statements only. Never build SQL by string concatenation. Enable SQLite foreign keys (`PRAGMA foreign_keys = ON`).
 - Use HTTPS for outbound calls. Set timeouts and a maximum download size. Check that downloaded artwork really is an image, and don't trust arbitrary remote URLs. For artwork ([ADR 0010](docs/decisions/0010-artwork-download-and-cache.md)): only allowlisted hosts (`*.googleusercontent.com`, `*.ytimg.com`; never Last.fm); 5 s connect and 10 s total timeouts; at most 5 MiB; JPEG or PNG only, checked by magic bytes; downloaded on a background thread after the play is saved; every cover kept in `artwork/` (SHA-256 file names).
-- Store credentials (future GitHub token) in OS secure storage only. Never put them in plaintext config or `java.util.prefs`, and never write them to logs or exception messages.
+- Store credentials (the GitHub card token) in OS secure storage only, through `CardTokenStore` (ADR 0017). Never put them in plaintext config or `java.util.prefs`, and never write them to logs, exception messages, or URLs. `CardToken.toString()` is redacted; only the publisher's `Authorization` header uses `value()`. Outbound GitHub calls: HTTPS to `api.github.com` only, timeouts, capped replies, no redirects followed.
 - Privacy: no telemetry, no accounts, no central server. Never publish anything without the user explicitly configuring it.
 - Never commit secrets, local `.db` files, cached artwork, or build output.
 
 ## UI design (ADR 0011)
 
-- **Unique, clean, and cozy** (warm, plants, reading with music, slightly retro), as clean as YouTube Music or Last.fm. It must not look AI-generated or generic. The GitHub card keeps its own layout but uses the same six colors and the logo (ADR 0007, M9).
+- **Unique, clean, and cozy** (warm, plants, reading with music, slightly retro), as clean as YouTube Music or Last.fm. It must not look AI-generated or generic. The GitHub card is redesigned in the same language and colors, with the logo (ADR 0007, M9).
 - **Six colors only**, from the logo: `#97867f` record gray (window), `#f6f2e7` cream (paper panels, text on teal), `#273a3e` teal (now-playing panel, main text, Copy), `#56453b` brown (secondary text), `#e0c0b1` peach (row lines, hover, text on teal), `#b06419` orange (live dot and focus only). No dark brown, no green.
 - Content sits on cream "paper" panels inside the gray window, because no palette color is readable as small text on the gray (max 3.4:1). Only the large wordmark sits on the gray.
 - `app.css` uses only **role** tokens (`window-bg`, `paper-bg`, `text`, `panel-bg`, `row-line`, ...); `theme.css` maps roles to the six colors. Never put a hex value in `app.css`.
@@ -173,10 +175,12 @@ Always use the wrapper. On Windows, `gradlew.bat` works from PowerShell and `./g
 ## Open Decisions
 
 Confirm these with the user and record each one as an ADR. Don't assume an answer.
-- GitHub music card: **decided 2026-12-03 to include it in the first release** (it shows the last 5 plays on the user's GitHub profile). **Decided 2026-12-04:** keep its layout, but use the app's six colors and show the Sonorune logo instead of the "AG" initials (ADR 0007); the exact color mapping is agreed with a preview in M9. Design agreed in [ADR 0007](docs/decisions/0007-github-music-card.md) (Proposed): render the existing SVG design in Java, push to the profile repo via the GitHub API at most every 10 minutes and only when changed, token in OS secure storage, off by default.
 - JPMS / `module-info.java` for jpackage (revisit in Phase 8)
+- Starting Sonorune at login (deferred to M10 by ADR 0012; differs per OS: Windows startup folder, macOS login item, Linux autostart file)
+- Code signing the installers (without it, Windows SmartScreen warns about an unknown publisher on first install)
+- Third-party notices in the installers: the licenses of all bundled libraries, including those listed in ADR 0017
 
-Settled (see `docs/decisions/`): the three-module layout and Kotlin DSL (0001), Java 21 + JavaFX 21 LTS (0002), SQLite + JDBC + Flyway (0003), the MIT license (0004), Web Scrobbler webhook delivery and auth (0005), the domain model, identity rules and database schema (0006), webhook receiver behaviour and settings (0008), JSON parsing with Jackson 3 (0009), artwork download and caching (0010), the desktop UI design (0011), running in the background as an opt-in setting with a tray icon, start at login later (0012), log files plus the crash safety net (0013), only one Sonorune at a time, a second launch showing the running one (0014), pending plays so no scrobble is lost (0015), and database health: integrity check, backup before upgrades, receiving even when the history can't be used (0016). Proposed: the GitHub music card (0007).
+Settled (see `docs/decisions/`): the three-module layout and Kotlin DSL (0001), Java 21 + JavaFX 21 LTS (0002), SQLite + JDBC + Flyway (0003), the MIT license (0004), Web Scrobbler webhook delivery and auth (0005), the domain model, identity rules and database schema (0006), webhook receiver behaviour and settings (0008), JSON parsing with Jackson 3 (0009), artwork download and caching (0010), the desktop UI design (0011), running in the background as an opt-in setting with a tray icon, start at login later (0012), log files plus the crash safety net (0013), only one Sonorune at a time, a second launch showing the running one (0014), pending plays so no scrobble is lost (0015), database health: integrity check, backup before upgrades, receiving even when the history can't be used (0016), the GitHub card token stored with java-keyring (0017), and the GitHub music card: redesigned in Sonorune's look, published at most every 10 minutes and only on change, no quiet hours, off by default (0007).
 
 ## Third-Party Rights
 

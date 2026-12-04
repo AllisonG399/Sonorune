@@ -17,4 +17,16 @@ dependencies {
     // Parses Web Scrobbler's JSON payloads into records (ADR 0009). Only the webscrobbler.parser
     // package uses it; core never sees JSON.
     implementation(libs.jackson.databind)
+
+    // Keeps the GitHub card's token in the operating system's secure storage (ADR 0017). Only
+    // the github package uses it, behind core's CardTokenStore port.
+    implementation(libs.java.keyring)
+}
+
+tasks.test {
+    // The real-keyring check (ADR 0017) runs only when asked for: -PkeyringCheck
+    // (add -PkeyringCheckKeep to leave its throwaway entry in place for a look).
+    systemProperty("sonorune.keyringCheck", providers.gradleProperty("keyringCheck").isPresent.toString())
+    systemProperty(
+        "sonorune.keyringCheckKeep", providers.gradleProperty("keyringCheckKeep").isPresent.toString())
 }

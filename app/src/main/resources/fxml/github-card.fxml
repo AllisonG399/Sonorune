@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.CheckBox?>
+<?import javafx.scene.control.Hyperlink?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.PasswordField?>
+<?import javafx.scene.control.TextField?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.VBox?>
+
+<!-- The GitHub music card (ADR 0007, ADR 0017), inside the settings section. -->
+<VBox xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1"
+      fx:controller="com.sonorune.app.ui.githubcard.GitHubCardController"
+      styleClass="setting, card-setting">
+    <Label text="GitHub card" styleClass="setting-heading"/>
+    <CheckBox fx:id="enabled" text="Publish my music card to my GitHub profile"/>
+    <Label text="Shows what you listen to on your profile, updated at most every 10 minutes."
+           styleClass="setting-note-plain" wrapText="true"/>
+
+    <Label text="Repository" styleClass="field-label"/>
+    <HBox styleClass="field-row">
+        <TextField fx:id="owner" promptText="your-username" styleClass="card-field"
+                   HBox.hgrow="ALWAYS"/>
+        <Label text="/" styleClass="field-separator"/>
+        <TextField fx:id="repository" promptText="your-username" styleClass="card-field"
+                   HBox.hgrow="ALWAYS"/>
+    </HBox>
+    <HBox styleClass="field-row">
+        <TextField fx:id="path" promptText="assets/currently-listening.svg" styleClass="card-field"
+                   HBox.hgrow="ALWAYS"/>
+        <TextField fx:id="branch" promptText="main" styleClass="card-field" prefWidth="90"/>
+    </HBox>
+    <HBox styleClass="field-row">
+        <Button text="Save repository" onAction="#onSaveRepository" styleClass="secondary"/>
+        <Label fx:id="repositoryMessage" styleClass="setting-note-plain" wrapText="true"/>
+    </HBox>
+
+    <Label text="Token" styleClass="field-label"/>
+    <HBox styleClass="field-row">
+        <PasswordField fx:id="token" promptText="github_pat_…" styleClass="card-field"
+                       HBox.hgrow="ALWAYS"/>
+        <Button text="Save token" onAction="#onSaveToken" styleClass="secondary"/>
+    </HBox>
+    <HBox styleClass="field-row">
+        <Label fx:id="tokenMessage" styleClass="setting-note-plain" wrapText="true"/>
+        <Hyperlink fx:id="removeToken" text="Remove token" onAction="#onRemoveToken"
+                   styleClass="text-link"/>
+    </HBox>
+    <Hyperlink text="How to create a token" onAction="#onTokenHelp" styleClass="text-link"/>
+
+    <Label fx:id="status" styleClass="card-status" wrapText="true"/>
+    <HBox styleClass="field-row">
+        <Hyperlink text="Publish now" onAction="#onPublishNow" styleClass="text-link"/>
+        <Hyperlink text="Open preview" onAction="#onPreview" styleClass="text-link"/>
+    </HBox>
+</VBox>
