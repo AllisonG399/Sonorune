@@ -152,6 +152,56 @@ class ListeningEventProcessorTest {
         assertThat(repositories.tracks.updates).isEqualTo(1);
     }
 
+    // --- listeners (Observer) ---
+
+    @Test
+    void tellsListenersAboutNewPlays() {
+        java.util.List<String> heard = new java.util.ArrayList<>();
+        processor.addListener(play -> heard.add(play.trackTitle()));
+
+        processor.process(play("Tempo", "Lizzo", FIRST_PLAY));
+
+        assertThat(heard).containsExactly("Tempo");
+    }
+
+    @Test
+    void doesNotTellListenersAboutDuplicates() {
+        processor.process(play("Tempo", "Lizzo", FIRST_PLAY));
+        java.util.List<String> heard = new java.util.ArrayList<>();
+        processor.addListener(play -> heard.add(play.trackTitle()));
+
+        processor.process(play("Tempo", "Lizzo", FIRST_PLAY));
+
+        assertThat(heard).isEmpty();
+    }
+
+    @Test
+    void aFailingListenerChangesNothing() {
+        java.util.List<String> heard = new java.util.ArrayList<>();
+        processor.addListener(
+                play -> {
+                    throw new IllegalStateException("broken listener");
+                });
+        processor.addListener(play -> heard.add(play.trackTitle()));
+
+        PlayOutcome outcome = processor.process(play("Tempo", "Lizzo", FIRST_PLAY));
+
+        assertThat(outcome).isEqualTo(PlayOutcome.SAVED); // the play is saved anyway
+        assertThat(heard).containsExactly("Tempo"); // and later listeners still run
+    }
+
+    @Test
+    void removedListenersHearNothing() {
+        java.util.List<String> heard = new java.util.ArrayList<>();
+        PlayListener listener = play -> heard.add(play.trackTitle());
+        processor.addListener(listener);
+        processor.removeListener(listener);
+
+        processor.process(play("Tempo", "Lizzo", FIRST_PLAY));
+
+        assertThat(heard).isEmpty();
+    }
+
     // --- failures ---
 
     @Test

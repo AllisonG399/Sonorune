@@ -10,8 +10,10 @@ import com.sonorune.core.ports.ArtistRepository;
 import com.sonorune.core.ports.ListeningEventRepository;
 import com.sonorune.core.ports.RepositoryException;
 import com.sonorune.core.ports.TrackRepository;
+import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.concurrent.CopyOnWriteArrayList;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -31,6 +33,8 @@ import org.slf4j.LoggerFactory;
  * halfway, the artist or track created so far is simply reused next time. The steps don't need a
  * transaction.
  *
+ * <p>After a new play is saved, every registered {@link PlayListener} is told (Observer pattern).
+ *
  * <p>It depends only on the repository ports, never on their JDBC implementations, so it is unit
  * tested with in-memory fakes. Its methods block on storage: never call them on the JavaFX
  * Application Thread.
@@ -43,6 +47,8 @@ public final class ListeningEventProcessor {
     private final AlbumRepository albums;
     private final TrackRepository tracks;
     private final ListeningEventRepository events;
+    // Copy-on-write: listeners are added rarely and read on every saved play, from any thread.
+    private final List<PlayListener> listeners = new CopyOnWriteArrayList<>();
 
     /**
      * Creates the processor.
@@ -90,10 +96,41 @@ public final class ListeningEventProcessor {
         boolean saved = events.saveIfAbsent(track.id(), report.playedAt(), report.source());
         if (saved) {
             LOG.info("Saved a play of \"{}\" by {}", track.title(), artist.name());
+            notifyListeners(report);
             return PlayOutcome.SAVED;
         }
         LOG.debug("Ignored a duplicate play of \"{}\" by {}", track.title(), artist.name());
         return PlayOutcome.DUPLICATE;
+    }
+
+    /**
+     * Registers a listener to be told about every new play saved from now on.
+     *
+     * @param listener the listener
+     * @throws NullPointerException if {@code listener} is null
+     */
+    public void addListener(PlayListener listener) {
+        listeners.add(Objects.requireNonNull(listener, "listener must not be null"));
+    }
+
+    /**
+     * Stops telling {@code listener} about new plays. Does nothing if it isn't registered.
+     *
+     * @param listener the listener
+     */
+    public void removeListener(PlayListener listener) {
+        listeners.remove(listener);
+    }
+
+    private void notifyListeners(PlayReport play) {
+        for (PlayListener listener : listeners) {
+            try {
+                listener.playSaved(play);
+            } catch (RuntimeException e) {
+                // The play is already saved; a failing listener must not change the outcome.
+                LOG.error("A play listener failed", e);
+            }
+        }
     }
 
     private Album findOrCreateAlbum(PlayReport report, String title) {
