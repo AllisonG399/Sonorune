@@ -16,7 +16,8 @@ Guidance for Claude Code when working in this repository.
 
 - Phase 1 (Project Foundation, M1) is complete: Gradle multi-module build, package layout, the JavaFX entry point and window, Spotless, SpotBugs, JaCoCo, CI, Dependabot, the [architecture overview](docs/architecture/overview.md), ADRs 0001–0004, and the community files.
 - The Web Scrobbler localhost spike and M2–M6 are merged: the backend receives, deduplicates, and saves plays, and caches their covers.
-- M7 (the desktop window) is complete on `feat/recently-played-ui` and verified in real use (2026-12-04): the now-playing panel and the five most recent plays with covers ([ADR 0011](docs/decisions/0011-desktop-ui-design.md)), live updates, the collapsible Settings section, and running in the background with a tray icon ([ADR 0012](docs/decisions/0012-background-operation.md)). Next: M8 (reliability), then M9 (the GitHub card).
+- M7 (the desktop window) is complete on `feat/recently-played-ui` and verified in real use (2026-12-04): the now-playing panel and the five most recent plays with covers ([ADR 0011](docs/decisions/0011-desktop-ui-design.md)), live updates, the collapsible Settings section, and running in the background with a tray icon ([ADR 0012](docs/decisions/0012-background-operation.md)). Merged.
+- M8 (reliability) is complete on `feat/reliability` (2026-12-04): a rotating log file and crash safety net (ADR 0013), only one Sonorune at a time (ADR 0014), pending plays so no scrobble is lost (ADR 0015), database integrity checks, backups before upgrades, and receiving even when the history can't be used (ADR 0016), a safe logoff/shutdown (ADR 0012), and failure-path tests. Next: M9 (the GitHub card).
 - Work through phases and milestones in order. Finish and validate each milestone before starting unrelated features.
 
 ## Tech Stack
@@ -137,7 +138,7 @@ Network, DB, and image work must never run on the JavaFX Application Thread. Use
 - Write tests alongside features, not afterward. Cover failure paths, not just the happy path.
 - Unit tests cover domain models, normalization, event processing, dedup, timestamp ordering, recent-five selection, and artwork selection.
 - Integration tests cover JDBC repos with migrations, webhook parsing, and artwork caching. **Always use an isolated temp DB or directory, never the user's real data.**
-- Treat coverage as an indicator, not a target.
+- Treat coverage as an indicator, not a target. JavaFX views, controllers, the tray, and startup wiring are not unit-tested on purpose (their logic is in tested view models and services); check them in a real window run with its own data folder and port (development guide), never against the user's real data.
 
 ## Commands
 

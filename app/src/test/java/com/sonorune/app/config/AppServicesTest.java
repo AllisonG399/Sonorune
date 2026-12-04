@@ -227,6 +227,30 @@ class AppServicesTest {
     }
 
     @Test
+    void aFailingDatabaseListenerDoesNotStopStartup() throws Exception {
+        try (AppServices services = new AppServices(paths)) {
+            services.addDatabaseStatusListener(
+                    status -> {
+                        throw new IllegalStateException("broken listener");
+                    });
+
+            URI url = services.start();
+
+            assertThat(post(url, SCROBBLE)).isEqualTo(200);
+        }
+    }
+
+    @Test
+    void refusesDatabaseListenersAfterStart() throws Exception {
+        try (AppServices services = new AppServices(paths)) {
+            services.start();
+
+            assertThatThrownBy(() -> services.addDatabaseStatusListener(status -> {}))
+                    .isInstanceOf(IllegalStateException.class);
+        }
+    }
+
+    @Test
     void closeStopsTheReceiver() throws Exception {
         URI url;
         try (AppServices services = new AppServices(paths)) {

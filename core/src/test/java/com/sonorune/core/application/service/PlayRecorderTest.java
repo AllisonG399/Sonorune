@@ -122,6 +122,34 @@ class PlayRecorderTest {
     }
 
     @Test
+    void aSavedPlayThatCantBeClearedIsRecognisedAsADuplicateNextTime() {
+        repositories.events.failAllSaves = true;
+        recorder.record(play("Hero", START));
+        repositories.events.failAllSaves = false;
+        pending.failRemoves = true;
+
+        recorder.retryPending(); // saved, but the pending file can't be cleared
+        pending.failRemoves = false;
+        recorder.retryPending(); // the next try finds it already saved
+
+        assertThat(repositories.events.saved).hasSize(1); // no second copy
+        assertThat(pending.waiting).isEmpty();
+    }
+
+    @Test
+    void aWaitingPlayThatCanNeverBeSavedDoesNotBlockTheOthers() {
+        repositories.events.failAllSaves = true;
+        recorder.record(play("Hero", START));
+        recorder.record(play("Chokehold", START.plusSeconds(300)));
+        repositories.events.failAllSaves = false;
+        repositories.artists.rejectedName = "Someone"; // every play here has this artist
+
+        recorder.retryPending();
+
+        assertThat(pending.waiting).isEmpty(); // dropped and logged, not retried forever
+    }
+
+    @Test
     void survivesAStoreThatCantBeRead() {
         pending.failReads = true;
 
@@ -163,6 +191,7 @@ class PlayRecorderTest {
         final List<PlayReport> waiting = new ArrayList<>();
         boolean failAdds;
         boolean failReads;
+        boolean failRemoves;
         int removeCalls;
 
         @Override
@@ -184,6 +213,9 @@ class PlayRecorderTest {
         @Override
         public void remove(Collection<PlayReport> plays) {
             removeCalls++;
+            if (failRemoves) {
+                throw new RepositoryException("can't rewrite the pending file (simulated)");
+            }
             plays.forEach(waiting::remove);
         }
     }

@@ -155,6 +155,61 @@ class DatabaseSetupTest {
                         "sonorune-20261204-150400-test.db");
     }
 
+    @Test
+    void reportsAnUpgradeThatFailsAsUnavailable() throws Exception {
+        // A real SQLite database, but not Sonorune's: Flyway refuses to touch its tables.
+        try (Connection connection =
+                        java.sql.DriverManager.getConnection("jdbc:sqlite:" + databaseFile());
+                Statement statement = connection.createStatement()) {
+            statement.execute("CREATE TABLE someone_elses_data (x TEXT)");
+        }
+        SqliteConnectionFactory database = new SqliteConnectionFactory(databaseFile());
+
+        assertThat(setup(database, SHIPPED).prepare().state()).isEqualTo(State.UNAVAILABLE);
+    }
+
+    @Test
+    void neverUpgradesWithoutABackup() throws Exception {
+        SqliteConnectionFactory database = new SqliteConnectionFactory(databaseFile());
+        setup(database, SHIPPED).prepare();
+        Files.writeString(backups(), "a file where the backups folder should be");
+
+        DatabaseStatus status = setup(database, SHIPPED, UPGRADE).prepare();
+
+        assertThat(status.state()).isEqualTo(State.UNAVAILABLE);
+        assertThat(hasColumn(database, "artist", "test_note")).isFalse(); // not upgraded
+    }
+
+    @Test
+    void neverDeletesOtherFilesInTheBackupsFolder() throws Exception {
+        SqliteConnectionFactory database = new SqliteConnectionFactory(databaseFile());
+        setup(database, SHIPPED).prepare();
+        Files.createDirectories(backups());
+        Path mine = Files.writeString(backups().resolve("my-own-copy.db"), "mine");
+        Path notes = Files.writeString(backups().resolve("sonorune-notes.txt"), "notes");
+        for (int minute = 0; minute < DatabaseBackup.KEEP + 1; minute++) {
+            Clock at =
+                    Clock.fixed(
+                            Instant.parse("2026-12-04T15:00:00Z").plusSeconds(60L * minute),
+                            ZoneOffset.UTC);
+            new DatabaseBackup(database, backups(), at).backUp("test");
+        }
+
+        assertThat(mine).exists();
+        assertThat(notes).exists();
+    }
+
+    @Test
+    void reportsAFolderThatCantBeCreated() throws Exception {
+        Path blocker = Files.writeString(tempDir.resolve("blocker"), "a file, not a folder");
+        SqliteConnectionFactory database =
+                new SqliteConnectionFactory(blocker.resolve("Sonorune").resolve("sonorune.db"));
+
+        assertThatThrownBy(database::open)
+                .isInstanceOf(SQLException.class)
+                .hasMessageContaining("could not create database directory");
+    }
+
     // --- helpers ---
 
     private static void insertArtist(SqliteConnectionFactory database, String name)
