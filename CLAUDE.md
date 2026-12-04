@@ -13,7 +13,7 @@ Guidance for Claude Code when working in this repository.
 ## Current Status
 
 - Phase 1 (Project Foundation, M1) is complete: Gradle multi-module build, package layout, the JavaFX entry point and window, Spotless, SpotBugs, JaCoCo, CI, Dependabot, the [architecture overview](docs/architecture/overview.md), ADRs 0001â€“0004, and the community files.
-- The Web Scrobbler localhost spike is done: delivery to `127.0.0.1` works and the auth mechanism is decided ([ADR 0005](docs/decisions/0005-webscrobbler-webhook-delivery-and-auth.md), [integration guide](docs/integrations/web-scrobbler.md)). M2 (domain models, repository ports, and the schema in [ADR 0006](docs/decisions/0006-domain-model-and-schema.md)) is merged. M3 (SQLite persistence: the `V1` migration, `AppDataPaths`, `SqliteConnectionFactory`, `DatabaseMigrator`, and JDBC repositories for all four ports) is merged. M4 (the webhook receiver per [ADR 0008](docs/decisions/0008-webhook-receiver-behaviour.md): `WebhookToken`, `SettingsStore`, `WebhookReceiver`, the app wiring in `app.config.AppServices`, and the URL section in `ui.webhook`) is complete on `feat/webscrobbler-receiver`, verified with real Web Scrobbler traffic. Plays are received and logged by the temporary `LoggingWebhookSink`. Next: M5, `feat/event-processing`. Then M5, `feat/event-processing`.
+- The Web Scrobbler localhost spike is done: delivery to `127.0.0.1` works and the auth mechanism is decided ([ADR 0005](docs/decisions/0005-webscrobbler-webhook-delivery-and-auth.md), [integration guide](docs/integrations/web-scrobbler.md)). M2 (domain models, repository ports, and the schema in [ADR 0006](docs/decisions/0006-domain-model-and-schema.md)) is merged. M3 (SQLite persistence: the `V1` migration, `AppDataPaths`, `SqliteConnectionFactory`, `DatabaseMigrator`, and JDBC repositories for all four ports) is merged. M4 (the webhook receiver per [ADR 0008](docs/decisions/0008-webhook-receiver-behaviour.md), wired into the app with the URL section in `ui.webhook`) is merged. M5 (event processing: Jackson 3 parsing per ADR 0009, `WebScrobblerAdapter`, `ListeningEventProcessor`, `PlaybackTracker`, `PlayListener`, and `WebScrobblerSink`, wired in `AppServices`) is complete on `feat/event-processing`, verified end to end with real plays. The backend works: plays are received, deduplicated, and saved. Next: M6, `feat/artwork`.
 - Work through phases and milestones in order. Finish and validate each milestone before starting unrelated features.
 
 ## Tech Stack
@@ -27,7 +27,7 @@ Guidance for Claude Code when working in this repository.
 | Migrations | Flyway (`infrastructure/src/main/resources/db/migration`) |
 | HTTP out | `java.net.http.HttpClient` |
 | HTTP in | JDK lightweight HTTP server (`com.sun.net.httpserver`) |
-| JSON | Jackson |
+| JSON | Jackson **3** (`tools.jackson.*`, unchecked exceptions), `infrastructure` only; typed DTO records, unknown fields ignored ([ADR 0009](docs/decisions/0009-json-parsing-with-jackson-3.md)) |
 | Logging | SLF4J + Logback |
 | Tests | JUnit Jupiter (JUnit 6 platform), Mockito (attached as a javaagent), AssertJ, JaCoCo |
 | Quality | Spotless with google-java-format **AOSP style (4-space indent)**, pinned to 1.28.0 (newer versions fail in Spotless). SpotBugs on main code only; any finding fails the build. Suppressions go in `config/spotbugs/exclude.xml` with a reason |
@@ -81,7 +81,7 @@ Web Scrobbler â†’ `POST http://127.0.0.1:<port>/webhook/webscrobbler/<token>` â†
 - **Track and ListeningEvent are separate.** Playing one song five times gives 1 Track row and 5 ListeningEvent rows.
 - Models: `Track`, `Artist`, `Album`, `ListeningEvent`. They are immutable where practical (records are fine), and a ListeningEvent's identifying fields can't change after it's created.
 - Only `scrobble` events are persisted to history. `nowplaying`, `paused`, and `resumedplaying` update in-memory playback state only. `loved` is out of scope for now.
-- Match names with `NameKey` (NFC, stripped, whitespace collapsed, lowercased with `Locale.ROOT`); display the first-seen text. A track is identified by artist + title, never album; it keeps the first non-empty album seen. Multi-performer credits ("NF & mgk") are one artist, never split. See [ADR 0006](docs/decisions/0006-domain-model-and-schema.md).
+- Match names with `NameKey` (NFC, stripped, whitespace collapsed, lowercased with `Locale.ROOT`); display the first-seen text. A track is identified by artist + title, never album; it keeps the first non-empty album, duration, and artwork URL seen (ADR 0006 addendum). Multi-performer credits ("NF & mgk") are one artist, never split. See [ADR 0006](docs/decisions/0006-domain-model-and-schema.md).
 - Missing **required** metadata (blank title/artist) throws the unchecked `InvalidMetadataException` and the play is rejected. Invalid **optional** values (non-positive duration, non-`https` artwork URL, blank text) are turned into absent values by `PlayReport`, never rejecting the play. Null IDs are programming errors (`NullPointerException`).
 - Deduplicate duplicate deliveries with the natural key **(startTimestamp, artist, track)**. A repeat play of the same song has a different start time. Order history by `metadata.startTimestamp` (when the play started), not by `time` or arrival order.
 - Missing metadata (album, artist, artwork, an invalid URL) must never crash the app or produce misleading data. Store absent values as absent; don't invent them.
@@ -94,7 +94,8 @@ Web Scrobbler â†’ `POST http://127.0.0.1:<port>/webhook/webscrobbler/<token>` â†
 - **Reply timing (ADR 0008):** a `scrobble` is saved to SQLite *before* replying: 200 if saved or a duplicate, 500 if the save failed, 200 (logged) for unusable metadata. `nowplaying`/`paused`/`resumedplaying` update memory and get 200 immediately; unknown events get 200; malformed JSON gets 400. **Never download artwork or publish the card before responding.**
 - Settings live in `sonorune.properties` in the data folder (`java.util.Properties`, written atomically). The webhook URL is shown in the main window with a Copy button, never in logs.
 - **Web Scrobbler never retries.** A validated `scrobble` must be persisted, never dropped by downstream failures. Plays made while Sonorune isn't running are lost.
-- The first `nowplaying` after a track change mixes two songs' metadata. Only the latest `nowplaying` (by `time`) counts, and it's never persisted.
+- The first `nowplaying` after a track change mixes two songs' metadata. Only the latest playback event (by `time`) counts, and it's never persisted: `PlaybackTracker` keeps it in memory and expires it after the song's duration (or 10 minutes) without news.
+- `PlayListener`s (Observer) are told about each new play on the webhook thread, before the reply: they must return quickly and hand real work to another thread.
 - Always decode bodies as UTF-8; there's no charset in `Content-Type`.
 
 ## Security (non-negotiable)
@@ -161,7 +162,7 @@ Confirm these with the user and record each one as an ADR. Don't assume an answe
 - GitHub music card: **decided 2026-12-03 to include it in the first release** (it shows the last 5 plays on the user's GitHub profile). Design agreed in [ADR 0007](docs/decisions/0007-github-music-card.md) (Proposed): render the existing SVG design in Java, push to the profile repo via the GitHub API at most every 10 minutes and only when changed, token in OS secure storage, off by default.
 - JPMS / `module-info.java` for jpackage (revisit in Phase 8)
 
-Settled (see `docs/decisions/`): the three-module layout and Kotlin DSL (0001), Java 21 + JavaFX 21 LTS (0002), SQLite + JDBC + Flyway (0003), the MIT license (0004), Web Scrobbler webhook delivery and auth (0005), and the domain model, identity rules and database schema (0006).
+Settled (see `docs/decisions/`): the three-module layout and Kotlin DSL (0001), Java 21 + JavaFX 21 LTS (0002), SQLite + JDBC + Flyway (0003), the MIT license (0004), Web Scrobbler webhook delivery and auth (0005), the domain model, identity rules and database schema (0006), webhook receiver behaviour and settings (0008), and JSON parsing with Jackson 3 (0009). Proposed: the GitHub music card (0007).
 
 ## Third-Party Rights
 

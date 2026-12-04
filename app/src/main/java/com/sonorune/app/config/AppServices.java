@@ -1,15 +1,24 @@
 package com.sonorune.app.config;
 
+import com.sonorune.core.application.service.ListeningEventProcessor;
+import com.sonorune.core.application.service.PlaybackTracker;
 import com.sonorune.infrastructure.database.configuration.DatabaseMigrator;
 import com.sonorune.infrastructure.database.configuration.SqliteConnectionFactory;
+import com.sonorune.infrastructure.database.repository.JdbcAlbumRepository;
+import com.sonorune.infrastructure.database.repository.JdbcArtistRepository;
+import com.sonorune.infrastructure.database.repository.JdbcListeningEventRepository;
+import com.sonorune.infrastructure.database.repository.JdbcTrackRepository;
 import com.sonorune.infrastructure.filesystem.AppDataPaths;
 import com.sonorune.infrastructure.filesystem.SettingsStore;
-import com.sonorune.infrastructure.webscrobbler.receiver.LoggingWebhookSink;
+import com.sonorune.infrastructure.webscrobbler.adapter.WebScrobblerAdapter;
+import com.sonorune.infrastructure.webscrobbler.adapter.WebScrobblerSink;
+import com.sonorune.infrastructure.webscrobbler.parser.WebScrobblerParser;
 import com.sonorune.infrastructure.webscrobbler.receiver.WebhookReceiver;
 import com.sonorune.infrastructure.webscrobbler.receiver.WebhookSettings;
 import java.io.IOException;
 import java.net.BindException;
 import java.net.URI;
+import java.time.Clock;
 import java.util.Objects;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -26,6 +35,8 @@ public final class AppServices implements AutoCloseable {
     private static final Logger LOG = LoggerFactory.getLogger(AppServices.class);
 
     private final AppDataPaths paths;
+    private final Clock clock = Clock.systemUTC();
+    private final PlaybackTracker playback = new PlaybackTracker(clock);
     private final Object lock = new Object();
     private WebhookReceiver receiver; // guarded by lock
 
@@ -48,8 +59,18 @@ public final class AppServices implements AutoCloseable {
     }
 
     /**
-     * Loads the settings, brings the database schema up to date, and starts the webhook receiver.
-     * Blocks while doing so.
+     * Returns what is playing now, for the UI (M7) and the GitHub card (M9).
+     *
+     * @return the in-memory playback state
+     */
+    public PlaybackTracker playback() {
+        return playback;
+    }
+
+    /**
+     * Loads the settings, brings the database schema up to date, builds the processing chain
+     * (parser → adapter → processor → JDBC repositories), and starts the webhook receiver. Blocks
+     * while doing so.
      *
      * @return the webhook URL to show the user; contains the secret token, so never log it
      * @throws IOException if the receiver's port is in use ({@link BindException}) or files can't
@@ -63,8 +84,17 @@ public final class AppServices implements AutoCloseable {
         SqliteConnectionFactory database = new SqliteConnectionFactory(paths.databaseFile());
         new DatabaseMigrator(database).migrate();
 
-        // M4: the receiver only logs what arrives. M5 replaces this sink with real processing.
-        WebhookReceiver created = new WebhookReceiver(settings, new LoggingWebhookSink());
+        ListeningEventProcessor processor =
+                new ListeningEventProcessor(
+                        new JdbcArtistRepository(database),
+                        new JdbcAlbumRepository(database),
+                        new JdbcTrackRepository(database),
+                        new JdbcListeningEventRepository(database, clock));
+        WebScrobblerSink sink =
+                new WebScrobblerSink(
+                        new WebScrobblerParser(), new WebScrobblerAdapter(), processor, playback);
+
+        WebhookReceiver created = new WebhookReceiver(settings, sink);
         created.start();
         synchronized (lock) {
             receiver = created;
