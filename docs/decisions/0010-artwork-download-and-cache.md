@@ -5,11 +5,11 @@
 
 ## Context
 
-The MVP shows the five most recent plays *with album artwork*, and the GitHub card (ADR 0007) embeds the current cover. Since M5, each track stores the URL of its cover (`track.artwork_url`), chosen by the adapter as the first usable HTTPS URL: the page artwork from YouTube Music, then Last.fm's (ADR 0006, integration guide).
+The MVP shows the five most recent plays *with album artwork*, and the GitHub card (ADR 0007) embeds the current cover. Since M5, each track stores the URL of its cover (`track.artwork_url`): the page's own artwork from YouTube Music, if it is a usable HTTPS URL (ADR 0006, integration guide).
 
 Downloading must never slow down or endanger recording plays: Web Scrobbler never retries, and the scrobble is saved before the reply (ADR 0008). CLAUDE.md requires HTTPS, timeouts, a maximum download size, checking that a download really is an image, and not trusting arbitrary remote URLs. The URLs come from webhook payloads, which are authenticated (ADR 0005) but ultimately describe whatever page the browser shows.
 
-So far every artwork URL has been on `yt3.googleusercontent.com` or `lastfm-img*.fastly.net`, and every image JPEG or PNG. JavaFX, which draws the window, can't display WebP.
+So far every page artwork URL has been on `yt3.googleusercontent.com`, and every image JPEG or PNG. Web Scrobbler also sends a cover URL it looked up on Last.fm (`metadata.trackArtUrl`, on `lastfm-img.freetls.fastly.net`), but **Sonorune replaces Last.fm and never contacts it**: no account, no API, and no images. JavaFX, which draws the window, can't display WebP.
 
 A future Last.fm-style dashboard (outside the MVP) would want covers for songs played long ago, and remote artwork URLs can stop working, for example when a video is removed.
 
@@ -31,7 +31,7 @@ A future Last.fm-style dashboard (outside the MVP) would want covers for songs p
 
 - Only HTTPS, and only these hosts:
   - `*.googleusercontent.com` and `*.ytimg.com` (YouTube, YouTube Music)
-  - `lastfm*.fastly.net` and `*.last.fm` (Last.fm)
+- Last.fm's hosts are deliberately **not** allowed, and Web Scrobbler's Last.fm cover URL is never used (decided 2026-12-03, before this ADR was merged: Sonorune exists to replace Last.fm). A song without usable page artwork shows the placeholder.
 - Any other URL is skipped and logged. Adding a host is a deliberate change with a test.
 - Redirects are followed only to HTTPS URLs on allowed hosts.
 - Timeouts: 5 seconds to connect, 10 seconds for the whole download. At most **5 MiB**, enforced while reading, not by trusting `Content-Length`.
@@ -52,5 +52,6 @@ A future Last.fm-style dashboard (outside the MVP) would want covers for songs p
 - Recording plays never waits for, or fails because of, artwork.
 - A cover appears a moment after its play is saved: the background download usually takes well under a second.
 - A source that moves its artwork to a new host shows placeholders until that host is added to the allowlist.
+- Songs whose page has no usable artwork show the placeholder, even if Web Scrobbler found a cover on Last.fm. In the spike, the page artwork was present for every song.
 - Disk use grows slowly with distinct songs. A limit, or a "clear cache" option, can be added later behind the `ArtworkCache` port without changing anything else.
 - Cached artwork belongs to its owners: it stays in the user's own data folder and is never committed, bundled, or published (except by the user's opt-in GitHub card, ADR 0007).
