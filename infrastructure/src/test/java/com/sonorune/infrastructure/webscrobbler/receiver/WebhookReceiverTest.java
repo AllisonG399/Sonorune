@@ -16,7 +16,10 @@ import java.net.http.HttpResponse.BodyHandlers;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.List;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -235,6 +238,54 @@ class WebhookReceiverTest {
     @Test
     void cannotBeStartedTwice() {
         assertThatThrownBy(receiver::start).isInstanceOf(IllegalStateException.class);
+    }
+
+    @Test
+    void letsARequestInProgressFinishWhenClosing() throws Exception {
+        CountDownLatch inSink = new CountDownLatch(1);
+        CountDownLatch release = new CountDownLatch(1);
+        receiver.close();
+        receiver =
+                new WebhookReceiver(
+                        TOKEN,
+                        0,
+                        body -> {
+                            inSink.countDown();
+                            try {
+                                release.await(5, TimeUnit.SECONDS); // a slow save
+                            } catch (InterruptedException e) {
+                                Thread.currentThread().interrupt();
+                            }
+                            return WebhookResult.ACCEPTED;
+                        });
+        receiver.start();
+        URI url = receiver.webhookUrl();
+        CompletableFuture<Integer> status =
+                CompletableFuture.supplyAsync(
+                        () -> {
+                            try {
+                                return post(url, PAYLOAD, CHROME).statusCode();
+                            } catch (Exception e) {
+                                throw new IllegalStateException(e);
+                            }
+                        });
+        assertThat(inSink.await(5, TimeUnit.SECONDS)).isTrue();
+
+        CompletableFuture<Void> closing = CompletableFuture.runAsync(receiver::close);
+        Thread.sleep(300); // Sonorune is quitting while the save is still running
+        release.countDown();
+
+        assertThat(status.get(5, TimeUnit.SECONDS)).isEqualTo(200);
+        closing.get(5, TimeUnit.SECONDS);
+    }
+
+    @Test
+    void closingAnIdleReceiverIsQuick() {
+        long start = System.nanoTime();
+
+        receiver.close();
+
+        assertThat(Duration.ofNanos(System.nanoTime() - start)).isLessThan(Duration.ofMillis(1500));
     }
 
     @Test
