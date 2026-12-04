@@ -6,12 +6,12 @@
 <?import javafx.scene.layout.HBox?>
 <?import javafx.scene.layout.VBox?>
 
-<!-- Temporary webhook URL section (ADR 0008); restyled in M7. -->
+<!-- The Web Scrobbler setup section (ADR 0008, ADR 0011); collapsible from M7 step 8. -->
 <VBox xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1"
       fx:controller="com.sonorune.app.ui.webhook.WebhookUrlController"
-      styleClass="webhook-section" spacing="8">
-    <Label text="Web Scrobbler webhook URL" styleClass="section-title"/>
-    <HBox spacing="8">
+      styleClass="setup">
+    <Label text="Web Scrobbler setup" styleClass="setup-heading"/>
+    <HBox styleClass="setup-url-row">
         <TextField fx:id="urlField" editable="false" HBox.hgrow="ALWAYS"
                    styleClass="webhook-url" promptText="Not available yet"/>
         <Button fx:id="copyButton" text="Copy" onAction="#onCopy"/>

@@ -1,12 +1,23 @@
 <?xml version="1.0" encoding="UTF-8"?>
 
-<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.ScrollPane?>
 <?import javafx.scene.layout.BorderPane?>
+<?import javafx.scene.layout.VBox?>
 
+<!-- The main window (ADR 0011): header, now-playing panel, recently played, setup. -->
 <BorderPane xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1"
-            styleClass="root-pane">
+            styleClass="window">
+    <top>
+        <fx:include source="header.fxml"/>
+    </top>
     <center>
-        <Label text="Sonorune" styleClass="app-title"/>
+        <!-- Scrolls only when the window is too short for everything. -->
+        <ScrollPane fitToWidth="true" hbarPolicy="NEVER" styleClass="content-scroll">
+            <VBox styleClass="content">
+                <fx:include source="now-playing.fxml"/>
+                <fx:include source="recently-played.fxml"/>
+            </VBox>
+        </ScrollPane>
     </center>
     <bottom>
         <fx:include source="webhook-url.fxml"/>

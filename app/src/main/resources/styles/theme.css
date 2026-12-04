@@ -1,0 +1,57 @@
+/*
+ * Sonorune's colors (ADR 0011). app.css uses only the role names below; restyling the app means
+ * changing this file only.
+ *
+ * Six colors, from the logo: the warm gray record is the window, cream "paper" carries the
+ * content, deep teal and brown are the text, peach and orange are highlights.
+ *
+ * Contrast (WCAG): the gray window is a mid-tone, so nothing in the palette reaches 4.5:1 on it;
+ * only the large wordmark (3:1 is enough for large text) sits on it directly. All other text is on
+ * paper (cream), panel (teal), or row hover (peach):
+ *   on cream: teal 10.7:1, brown 8.1:1
+ *   on peach: teal 7.1:1, brown 5.4:1
+ *   on teal:  cream 10.7:1, peach 7.1:1
+ * orange (2.7:1 on teal, 4.0:1 on cream) is only for the live dot and focus outlines, never text.
+ */
+.root {
+    /* --- Palette: six colors --- */
+    record-gray: #97867f;
+    peach: #e0c0b1;
+    brown: #56453b;
+    cream: #f6f2e7;
+    orange: #b06419;
+    teal: #273a3e;
+
+    /* --- Roles: what app.css uses --- */
+    window-bg: record-gray;
+    header-text: cream; /* the wordmark: large text, 3.1:1 on record-gray */
+    ornament: cream; /* the double rule under the header */
+    paper-bg: cream; /* the content and setup panels */
+    text: teal;
+    text-secondary: brown;
+    panel-bg: teal; /* now playing */
+    panel-text: cream;
+    panel-text-secondary: peach;
+    panel-cover-bg: brown;
+    panel-cover-glyph: peach;
+    cover-bg: peach;
+    cover-glyph: brown;
+    edge: record-gray;
+    row-line: peach;
+    row-hover-bg: peach;
+    field-bg: cream;
+    highlight: orange; /* the live dot, focus outlines */
+    action-bg: teal; /* the one important action: Copy */
+    action-hover-bg: brown;
+    action-text: cream;
+    scroll-thumb: brown;
+
+    /* Point JavaFX's built-in control colors at the roles, so controls match. */
+    -fx-base: paper-bg;
+    -fx-background: paper-bg;
+    -fx-control-inner-background: field-bg;
+    -fx-accent: highlight;
+    -fx-focus-color: highlight;
+    -fx-faint-focus-color: transparent; /* no focus glow */
+    -fx-font-size: 14px;
+}

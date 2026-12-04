@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.image.ImageView?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.Region?>
+<?import javafx.scene.layout.VBox?>
+
+<!-- Logo mark and Georgia wordmark over a thin double rule (ADR 0011). -->
+<VBox xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1"
+      fx:controller="com.sonorune.app.ui.common.HeaderController"
+      styleClass="header">
+    <HBox styleClass="header-bar">
+        <ImageView fx:id="logoView" fitWidth="40" fitHeight="40" preserveRatio="true"
+                   smooth="true"/>
+        <Label text="Sonorune" styleClass="wordmark"/>
+    </HBox>
+    <Region styleClass="double-rule"/>
+</VBox>

@@ -111,11 +111,12 @@ Web Scrobbler → `POST http://127.0.0.1:<port>/webhook/webscrobbler/<token>` �
 
 ## UI design (ADR 0011)
 
-- **Unique, clean, and cozy** (warm, plants, reading with music, slightly retro), as clean as YouTube Music or Last.fm, on the dark brown background. It must not look AI-generated or generic. The GitHub card is a separate design and is not copied.
-- Platform sans-serif (Segoe UI/Arial) everywhere; Georgia bold only for the "Sonorune" wordmark. Bold sentence-case section headings. One column; rows separated by thin 1 px lines; 48 px covers in rows, about 140 px for now playing.
-- Retro touches stay restrained: record-sleeve covers (4 px radius, hairline edge) and a thin double rule under the header.
+- **Unique, clean, and cozy** (warm, plants, reading with music, slightly retro), as clean as YouTube Music or Last.fm. It must not look AI-generated or generic. The GitHub card is a separate design and is not copied.
+- **Six colors only**, from the logo: `#97867f` record gray (window), `#f6f2e7` cream (paper panels, text on teal), `#273a3e` teal (now-playing panel, main text, Copy), `#56453b` brown (secondary text), `#e0c0b1` peach (row lines, hover, text on teal), `#b06419` orange (live dot and focus only). No dark brown, no green.
+- Content sits on cream "paper" panels inside the gray window, because no palette color is readable as small text on the gray (max 3.4:1). Only the large wordmark sits on the gray.
+- `app.css` uses only **role** tokens (`window-bg`, `paper-bg`, `text`, `panel-bg`, `row-line`, ...); `theme.css` maps roles to the six colors. Never put a hex value in `app.css`.
+- Platform sans-serif (Segoe UI/Arial) everywhere; Georgia bold only for the "Sonorune" wordmark. Bold sentence-case headings. One column; rows separated by thin 1 px lines at a fixed whole-pixel height; 48 px covers in rows, about 140 px for now playing. Record-sleeve covers (4 px radius, hairline edge) and a thin double rule under the header.
 - **Never:** neon, glows or drop shadows; glass, blur or gradients; bento or card grids; pill shapes (radius ≤ 8 px); emoji or icon libraries; marketing copy; decorative animation.
-- Colors only through the tokens in `styles/theme.css`. Mind the contrast rules: `muted` text only on `background`; on `surface` use `muted-on-surface`; `accent` only for indicators and large or bold text.
 - Copy is plain and specific. Empty, loading, and error states are designed, never blank.
 
 ## Threading
