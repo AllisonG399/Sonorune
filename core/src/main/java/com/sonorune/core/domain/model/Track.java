@@ -98,6 +98,40 @@ public record Track(
         return new Track(id, title, artistId, Optional.of(album), duration, artworkUrl);
     }
 
+    /**
+     * Applies the "first known value wins" rule to the duration (ADR 0006): returns a track with
+     * {@code length} if this track has no duration yet, otherwise this same track.
+     *
+     * @param length the duration seen in the latest play; positive
+     * @return a track with a duration; this track if its duration was already known
+     * @throws NullPointerException if {@code length} is null
+     * @throws IllegalArgumentException if {@code length} is zero or negative
+     */
+    public Track withDurationIfAbsent(Duration length) {
+        Objects.requireNonNull(length, "duration must not be null");
+        if (duration.isPresent()) {
+            return this;
+        }
+        return new Track(id, title, artistId, albumId, Optional.of(length), artworkUrl);
+    }
+
+    /**
+     * Applies the "first known value wins" rule to the artwork URL (ADR 0006): returns a track with
+     * {@code url} if this track has no artwork URL yet, otherwise this same track.
+     *
+     * @param url the artwork URL seen in the latest play; absolute {@code https}
+     * @return a track with an artwork URL; this track if its artwork URL was already known
+     * @throws NullPointerException if {@code url} is null
+     * @throws IllegalArgumentException if {@code url} isn't an absolute {@code https} URL
+     */
+    public Track withArtworkUrlIfAbsent(URI url) {
+        Objects.requireNonNull(url, "artwork url must not be null");
+        if (artworkUrl.isPresent()) {
+            return this;
+        }
+        return new Track(id, title, artistId, albumId, duration, Optional.of(url));
+    }
+
     private static void requirePositive(Duration value) {
         if (value.isZero() || value.isNegative()) {
             throw new IllegalArgumentException("duration must be positive, was " + value);
