@@ -33,6 +33,7 @@ import java.util.Objects;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 import javafx.application.Application;
 import javafx.application.Platform;
 import javafx.concurrent.Task;
@@ -103,6 +104,8 @@ public final class SonoruneApplication extends Application {
     private static volatile SingleInstance singleInstance;
 
     private Stage window;
+    // Set once shutting down has begun, by Quit or by the system (logoff, shutdown): only once.
+    private final AtomicBoolean shuttingDown = new AtomicBoolean();
 
     /**
      * Hands over the single-instance lock that {@link Launcher} acquired, so this application can
@@ -129,6 +132,10 @@ public final class SonoruneApplication extends Application {
                         Platform::isFxApplicationThread, Platform::runLater, errorBanner::show);
         Thread.setDefaultUncaughtExceptionHandler(errors);
         Thread.currentThread().setUncaughtExceptionHandler(errors);
+        // When Windows logs off or shuts down, the program ends without JavaFX's stop(): close
+        // the receiver properly anyway, so a scrobble in progress still finishes (ADR 0012).
+        Runtime.getRuntime()
+                .addShutdownHook(new Thread(this::shutDownBySystem, "sonorune-shutdown"));
         FXMLLoader loader = new FXMLLoader(resource("/fxml/main-view.fxml"));
         loader.setControllerFactory(this::createController);
         Parent root = loader.load();
@@ -190,6 +197,9 @@ public final class SonoruneApplication extends Application {
     /** Called by JavaFX after {@link Platform#exit()}. */
     @Override
     public void stop() {
+        if (!shuttingDown.compareAndSet(false, true)) {
+            return;
+        }
         services.close();
         SingleInstance instance = singleInstance;
         if (instance != null) {
@@ -205,6 +215,19 @@ public final class SonoruneApplication extends Application {
             }
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
+        }
+    }
+
+    /** Runs when the program ends for any reason; does the essentials unless stop() already ran. */
+    private void shutDownBySystem() {
+        if (!shuttingDown.compareAndSet(false, true)) {
+            return; // a normal quit: stop() has done everything
+        }
+        LOG.info("Sonorune is being closed by the system (for example, Windows is logging off)");
+        services.close(); // lets a scrobble in progress finish, then stops
+        SingleInstance instance = singleInstance;
+        if (instance != null) {
+            instance.close();
         }
     }
 
