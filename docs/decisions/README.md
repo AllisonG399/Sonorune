@@ -15,3 +15,4 @@ Each significant decision is recorded as `NNNN-short-title.md` with these sectio
 | [0009](0009-json-parsing-with-jackson-3.md) | Parsing Web Scrobbler JSON with Jackson 3 | Accepted |
 | [0010](0010-artwork-download-and-cache.md) | Downloading and caching album artwork | Accepted |
 | [0011](0011-desktop-ui-design.md) | Desktop UI design | Accepted |
+| [0012](0012-background-operation.md) | Running in the background | Accepted |
