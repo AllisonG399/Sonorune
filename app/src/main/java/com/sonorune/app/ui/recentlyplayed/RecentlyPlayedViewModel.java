@@ -58,6 +58,10 @@ public final class RecentlyPlayedViewModel {
     private final ReadOnlyObjectWrapper<State> state = new ReadOnlyObjectWrapper<>(State.LOADING);
     private final ReadOnlyStringWrapper message = new ReadOnlyStringWrapper(LOADING_MESSAGE);
     private final ObservableList<RecentPlayRow> rows = FXCollections.observableArrayList();
+    // One wrapper for the view model's lifetime: it follows `rows` through a weak listener, so a
+    // wrapper created per call could be garbage-collected and silently stop updating the view.
+    private final ObservableList<RecentPlayRow> readOnlyRows =
+            FXCollections.unmodifiableObservableList(rows);
 
     /**
      * Creates the view model, in the loading state. Call {@link #reload()} to load the list.
@@ -112,10 +116,10 @@ public final class RecentlyPlayedViewModel {
 
     /**
      * The plays, newest first; empty unless the state is {@link State#CONTENT}. A read-only view
-     * that follows every change, so the view can bind to it once.
+     * that follows every change; always the same list, so the view can listen to it once.
      */
     public ObservableList<RecentPlayRow> rows() {
-        return FXCollections.unmodifiableObservableList(rows);
+        return readOnlyRows;
     }
 
     private void show(List<RecentPlay> plays) {
