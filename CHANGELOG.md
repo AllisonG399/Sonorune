@@ -40,6 +40,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - `WebScrobblerSink`: the real webhook handler, which replaces the temporary logging sink. Scrobbles are saved before the reply; one unusable play in a cached scrobble doesn't lose the others; a storage failure replies 500. Playback events update the now-playing state. Sonorune now saves your plays.
 - `GetRecentPlays` use case: the UI's only way to read the listening history. It returns the five most recent plays, newest first, and reports a storage failure instead of showing an empty list.
 - `GetNowPlaying` use case: read-only access to what is playing now, safe to call on the JavaFX thread.
+- `BackgroundRunner`: runs slow UI work (database reads, artwork loading) off the JavaFX thread and hands results back on it, in order, logging any failure first. Tested without a running JavaFX toolkit.
 - Every received webhook is logged (`Received a '<event>' webhook`), and so are duplicate plays, so it's always clear whether Web Scrobbler sent something.
 - SQLite persistence in `infrastructure`: the sqlite-jdbc driver and Flyway, the `V1` schema migration (ADR 0006), a connection factory that enforces foreign keys on every connection, and the per-OS data folder (`AppDataPaths`).
 - JDBC repositories for artists, albums, tracks, and listening events, with integration tests on temporary databases. Duplicate plays are ignored atomically, and the five most recent plays are read in one query that uses the `listening_event_recent` index.
