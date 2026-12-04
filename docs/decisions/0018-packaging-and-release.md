@@ -18,7 +18,7 @@ M10 turns Sonorune into something people install, not run from source: an instal
 - **Per user, no administrator rights:** `--win-per-user-install`, installed to **`%LOCALAPPDATA%\Programs\Sonorune`** (`--install-dir Programs\Sonorune`). Not `jpackage`'s per-user default, `%LOCALAPPDATA%\Sonorune`, which is Sonorune's *data* folder: an uninstall removes the install folder, and the two must never be the same.
 - **Your data is never touched by installing, updating, or uninstalling.** The history, covers, settings, logs, backups, and pending plays stay in `%LOCALAPPDATA%\Sonorune`; the token stays in Credential Manager. Uninstalling leaves them; the README says how to delete them by hand.
 - **Updates:** a fixed upgrade code, `6696b4f3-9458-4f6c-b0b1-f6d8c889acb5`, so a newer installer replaces the installed version in place. It must never change.
-- **Shortcuts:** a Start menu entry in a "Sonorune" group and a desktop shortcut, with the logo as a Windows icon (`.ico`, 16 to 256 px).
+- **Shortcuts:** a Start menu entry in a "Sonorune" group and a desktop shortcut, with the logo as a Windows icon. The build makes the `.ico` from `images/logo.png` (`./gradlew :app:windowsIcon`), so it always matches the logo: seven sizes from 16 to 256 px, as 32-bit bitmaps with transparency up to 128 px and PNG at 256 px. That is the standard layout; PNG at the smaller sizes broke Windows' older icon reader in a test.
 - **Metadata:** name "Sonorune", vendor "Allison Golden", the MIT license shown during installation, and a short description.
 
 **Runtime**
