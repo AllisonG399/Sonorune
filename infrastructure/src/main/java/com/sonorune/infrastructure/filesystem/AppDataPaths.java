@@ -27,6 +27,7 @@ public final class AppDataPaths {
     private static final String APP_NAME = "Sonorune";
     private static final String APP_NAME_LINUX = "sonorune";
     private static final String DATABASE_FILE_NAME = "sonorune.db";
+    private static final String ARTWORK_DIRECTORY_NAME = "artwork";
 
     private final String osName; // Which OS's rules to use
     private final Map<String, String> environment; // To look up LOCALAPPDATA or XDG_DATA_HOME
@@ -82,6 +83,17 @@ public final class AppDataPaths {
      */
     public Path databaseFile() {
         return dataDirectory().resolve(DATABASE_FILE_NAME);
+    }
+
+    /**
+     * Returns the folder for downloaded album artwork inside the {@link #dataDirectory() data
+     * directory} (ADR 0010). It may not exist yet. Deleting it is safe: covers are downloaded again
+     * when needed.
+     *
+     * @return the artwork cache folder
+     */
+    public Path artworkCacheDirectory() {
+        return dataDirectory().resolve(ARTWORK_DIRECTORY_NAME);
     }
 
     private Path windowsDirectory() {
