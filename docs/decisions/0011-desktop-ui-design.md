@@ -78,6 +78,7 @@ All colors are JavaFX CSS *looked-up colors* defined once, in `styles/theme.css`
 
 **Behaviour**
 
+- **The now-playing panel** is labelled "● Listening now" (accent dot) or "Paused" (muted dot). When nothing is live, it shows the latest play, labelled "Last played · 3 min ago". It is hidden only when nothing has ever been played. A song gives way to the last play once its playback state expires (ADR 0007), because Web Scrobbler sends nothing when a tab closes.
 - **Times** are relative, then dated: "just now", "3 min ago", "2 h ago" (today); "Yesterday 21:14"; then "Dec 1". They are refreshed as time passes.
 - **States** are designed, not left blank:
   - starting: a quiet "Loading…"

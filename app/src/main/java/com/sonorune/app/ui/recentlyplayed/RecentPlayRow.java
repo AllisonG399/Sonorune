@@ -32,10 +32,7 @@ public final class RecentPlayRow {
     RecentPlayRow(RecentPlay play, String time) {
         Objects.requireNonNull(play, "play must not be null");
         this.title = play.trackTitle();
-        this.subtitle =
-                play.albumTitle()
-                        .map(album -> play.artistName() + SEPARATOR + album)
-                        .orElse(play.artistName());
+        this.subtitle = subtitle(play.artistName(), play.albumTitle());
         this.playedAt = play.playedAt();
         this.artworkUrl = play.artworkUrl();
         this.time =
@@ -64,6 +61,11 @@ public final class RecentPlayRow {
      */
     public ReadOnlyObjectProperty<Path> coverProperty() {
         return cover.getReadOnlyProperty();
+    }
+
+    /** "Artist · Album", or just the artist when the album isn't known. */
+    static String subtitle(String artistName, Optional<String> albumTitle) {
+        return albumTitle.map(album -> artistName + SEPARATOR + album).orElse(artistName);
     }
 
     Instant playedAt() {

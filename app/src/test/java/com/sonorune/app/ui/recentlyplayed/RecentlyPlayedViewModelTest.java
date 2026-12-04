@@ -14,11 +14,8 @@ import com.sonorune.core.ports.ListeningEventRepository;
 import com.sonorune.core.ports.RepositoryException;
 import java.net.URI;
 import java.nio.file.Path;
-import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
-import java.time.ZoneId;
-import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -324,30 +321,6 @@ class RecentlyPlayedViewModelTest {
                 throw failure;
             }
             return plays;
-        }
-    }
-
-    /** A clock the test can move forward. */
-    private static final class SettableClock extends Clock {
-        Instant now;
-
-        SettableClock(Instant now) {
-            this.now = now;
-        }
-
-        @Override
-        public ZoneId getZone() {
-            return ZoneOffset.UTC;
-        }
-
-        @Override
-        public Clock withZone(ZoneId zone) {
-            throw new UnsupportedOperationException("fixed to UTC");
-        }
-
-        @Override
-        public Instant instant() {
-            return now;
         }
     }
 }
