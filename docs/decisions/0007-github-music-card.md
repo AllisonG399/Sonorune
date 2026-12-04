@@ -47,6 +47,7 @@ On 2026-12-03 it was decided to include the card in the **first release**, not a
 
 ## Consequences
 
+- The card's design stays exactly as it is (confirmed 2026-12-03, ADR 0011). Options to restyle it are a later feature, after the first release.
 - The card only updates while Sonorune is running, the same limit as recording plays. It strengthens the case for background or system-tray operation (still an open decision).
 - The profile repository gets up to about six commits an hour while listening, and none while idle.
 - The card publicly shows what the user listens to. That's the purpose of the feature, so it is strictly opt-in.
