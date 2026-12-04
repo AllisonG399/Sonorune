@@ -4,12 +4,14 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.sonorune.core.domain.model.ArtworkImage;
+import com.sonorune.core.domain.model.PlayReport;
 import com.sonorune.core.domain.model.RecentPlay;
 import com.sonorune.infrastructure.artwork.cache.FileArtworkCache;
 import com.sonorune.infrastructure.database.configuration.SqliteConnectionFactory;
 import com.sonorune.infrastructure.database.repository.JdbcListeningEventRepository;
 import com.sonorune.infrastructure.filesystem.AppDataPaths;
 import com.sonorune.infrastructure.filesystem.BackgroundSettings;
+import com.sonorune.infrastructure.filesystem.JsonLinesPendingPlayStore;
 import com.sonorune.infrastructure.filesystem.SettingsStore;
 import java.io.IOException;
 import java.net.BindException;
@@ -22,8 +24,10 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Clock;
+import java.time.Instant;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.concurrent.CopyOnWriteArrayList;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -135,6 +139,30 @@ class AppServicesTest {
                 assertThat(afterRestart.loadBackgroundSettings().runInBackground()).isTrue();
             }
             assertThat(post(url)).isEqualTo(200); // the webhook token was kept
+        }
+    }
+
+    @Test
+    void savesPlaysThatWereKeptWaitingDuringAnEarlierRun() throws Exception {
+        PlayReport waiting =
+                new PlayReport(
+                        "Kept for later",
+                        "Someone",
+                        Optional.empty(),
+                        Optional.empty(),
+                        Optional.empty(),
+                        Optional.empty(),
+                        Instant.ofEpochSecond(1_796_317_758L),
+                        Optional.empty());
+        JsonLinesPendingPlayStore.inDataDirectoryOf(paths).add(waiting);
+
+        try (AppServices services = new AppServices(paths)) {
+            services.start();
+
+            assertThat(services.recentPlays().execute())
+                    .extracting(RecentPlay::trackTitle)
+                    .containsExactly("Kept for later");
+            assertThat(paths.pendingPlaysFile()).doesNotExist();
         }
     }
 
