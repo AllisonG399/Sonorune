@@ -397,3 +397,30 @@
 .button.secondary:focus-visible {
     -fx-border-color: highlight;
 }
+
+/* --- Plain text links (the log folder): teal, underlined, no box --- */
+
+.setting-note-plain {
+    -fx-text-fill: text-secondary;
+    -fx-font-size: 13px;
+}
+
+.hyperlink.text-link {
+    -fx-text-fill: text-primary;
+    -fx-underline: true;
+    -fx-padding: 0;
+    -fx-border-color: transparent;
+}
+
+.hyperlink.text-link:visited {
+    -fx-text-fill: text-primary;
+}
+
+.hyperlink.text-link:hover {
+    -fx-text-fill: text-secondary;
+}
+
+.hyperlink.text-link:focus-visible {
+    -fx-border-color: highlight;
+}
+

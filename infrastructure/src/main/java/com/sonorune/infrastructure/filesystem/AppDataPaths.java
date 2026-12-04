@@ -28,6 +28,7 @@ public final class AppDataPaths {
     private static final String APP_NAME_LINUX = "sonorune";
     private static final String DATABASE_FILE_NAME = "sonorune.db";
     private static final String ARTWORK_DIRECTORY_NAME = "artwork";
+    private static final String LOG_DIRECTORY_NAME = "logs";
 
     private final String osName; // Which OS's rules to use
     private final Map<String, String> environment; // To look up LOCALAPPDATA or XDG_DATA_HOME
@@ -94,6 +95,16 @@ public final class AppDataPaths {
      */
     public Path artworkCacheDirectory() {
         return dataDirectory().resolve(ARTWORK_DIRECTORY_NAME);
+    }
+
+    /**
+     * Returns the folder for Sonorune's log files inside the {@link #dataDirectory() data
+     * directory} (ADR 0013). It may not exist yet; the logging library creates it.
+     *
+     * @return the log folder
+     */
+    public Path logDirectory() {
+        return dataDirectory().resolve(LOG_DIRECTORY_NAME);
     }
 
     private Path windowsDirectory() {

@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.scene.control.Hyperlink?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.layout.VBox?>
+
+<!-- The log files (ADR 0013), inside the settings section. -->
+<VBox xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1"
+      fx:controller="com.sonorune.app.ui.logs.LogFolderController"
+      styleClass="setting">
+    <Label text="Log files" styleClass="setting-heading"/>
+    <Label text="If something goes wrong, the log shows why. It stays on this computer."
+           styleClass="setting-note-plain" wrapText="true"/>
+    <Hyperlink text="Open log folder" onAction="#onOpen" styleClass="text-link"/>
+</VBox>

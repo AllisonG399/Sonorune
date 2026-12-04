@@ -188,7 +188,7 @@ class AppServicesTest {
                 .contains("already in use")
                 .contains("webhook.port");
         assertThat(AppServices.describeStartupFailure(new IllegalStateException("x")))
-                .contains("see the log");
+                .contains("Open log folder");
     }
 
     private static final String SCROBBLE =
