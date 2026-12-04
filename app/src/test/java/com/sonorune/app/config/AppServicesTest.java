@@ -23,6 +23,7 @@ import java.nio.file.Path;
 import java.time.Clock;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CopyOnWriteArrayList;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -94,6 +95,30 @@ class AppServicesTest {
                     .containsExactly("Tempo");
             assertThat(services.nowPlaying().execute().orElseThrow().song().trackTitle())
                     .isEqualTo("Juice");
+        }
+    }
+
+    @Test
+    void tellsRegisteredListenersAboutEachNewPlay() throws Exception {
+        try (AppServices services = new AppServices(paths)) {
+            List<String> told = new CopyOnWriteArrayList<>();
+            services.addPlayListener(play -> told.add(play.trackTitle()));
+            URI url = services.start();
+
+            post(url, SCROBBLE);
+            post(url, SCROBBLE); // a duplicate delivery: saved once, told once
+
+            assertThat(told).containsExactly("Tempo");
+        }
+    }
+
+    @Test
+    void refusesListenersAfterStart() throws Exception {
+        try (AppServices services = new AppServices(paths)) {
+            services.start();
+
+            assertThatThrownBy(() -> services.addPlayListener(play -> {}))
+                    .isInstanceOf(IllegalStateException.class);
         }
     }
 

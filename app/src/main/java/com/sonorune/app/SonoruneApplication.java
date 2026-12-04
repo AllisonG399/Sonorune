@@ -5,6 +5,7 @@ import com.sonorune.app.ui.common.BackgroundRunner;
 import com.sonorune.app.ui.common.HeaderController;
 import com.sonorune.app.ui.common.ImageLoading;
 import com.sonorune.app.ui.common.Logo;
+import com.sonorune.app.ui.common.RefreshOnNewPlay;
 import com.sonorune.app.ui.recentlyplayed.NowPlayingController;
 import com.sonorune.app.ui.recentlyplayed.NowPlayingViewModel;
 import com.sonorune.app.ui.recentlyplayed.RecentlyPlayedController;
@@ -20,6 +21,7 @@ import java.util.Objects;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import javafx.application.Application;
+import javafx.application.Platform;
 import javafx.concurrent.Task;
 import javafx.fxml.FXMLLoader;
 import javafx.scene.Parent;
@@ -35,7 +37,7 @@ import org.slf4j.LoggerFactory;
  * <p>The window appears immediately; the slow startup work (settings, database, receiver) runs on a
  * background thread, and its result reaches the window through the view models on the JavaFX
  * Application Thread. The list of recent plays is loaded once startup has brought the database up
- * to date.
+ * to date, and again whenever a new play is saved.
  */
 public final class SonoruneApplication extends Application {
 
@@ -90,6 +92,9 @@ public final class SonoruneApplication extends Application {
         stage.setScene(scene);
         stage.show();
 
+        // Live updates (Observer): each new play reloads the list; the now-playing panel follows
+        // the list's first row on its next refresh.
+        services.addPlayListener(new RefreshOnNewPlay(Platform::runLater, recentlyPlayed::reload));
         startServicesInBackground();
     }
 
