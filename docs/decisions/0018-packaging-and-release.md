@@ -15,8 +15,9 @@ M10 turns Sonorune into something people install, not run from source: an instal
 
 - **Windows only, as an MSI** built by `jpackage` (Java 21) with WiX Toolset 3.14 (decided by the maintainer, 2026-12-04). macOS and Linux packages can come later, built on their own systems by the release workflow; they aren't offered untested.
 - **Version 0.1.0**, the first public release. The version comes from `gradle.properties`; development builds are `x.y.z-SNAPSHOT`, and the installer uses the numeric `x.y.z`, as MSI requires.
-- **Per user, no administrator rights:** `--win-per-user-install`, installed to **`%LOCALAPPDATA%\Programs\Sonorune`** (`--install-dir Programs\Sonorune`). Not `jpackage`'s per-user default, `%LOCALAPPDATA%\Sonorune`, which is Sonorune's *data* folder: an uninstall removes the install folder, and the two must never be the same.
-- **Your data is never touched by installing, updating, or uninstalling.** The history, covers, settings, logs, backups, and pending plays stay in `%LOCALAPPDATA%\Sonorune`; the token stays in Credential Manager. Uninstalling leaves them; the README says how to delete them by hand.
+- **For all users, in `C:\Program Files\Sonorune`** (`--install-dir Sonorune`). Windows asks for permission ("Do you want to allow this app to make changes?") once per install or update. The program is kept well apart from each user's *data* folder, `%LOCALAPPDATA%\Sonorune`: an uninstall removes the install folder, and the two must never be the same.
+  - *Changed during M10 (2026-12-04):* the first plan was a per-user install to `%LOCALAPPDATA%\Programs\Sonorune`, without administrator rights. `jpackage` 21 doesn't register the in-between `Programs` folder for removal, so Windows Installer's ICE64 check rejects that installer. A per-user install one level deep (`%LOCALAPPDATA%\Sonorune App`) would build, but would sit right next to the data folder `%LOCALAPPDATA%\Sonorune` under a confusingly similar name. The maintainer chose Program Files.
+- **Your data is never touched by installing, updating, or uninstalling;** the installer doesn't refer to it at all (checked by decompiling the MSI with WiX's `dark`). The history, covers, settings, logs, backups, and pending plays stay in `%LOCALAPPDATA%\Sonorune`; the token stays in Credential Manager. Uninstalling leaves them; the README says how to delete them by hand.
 - **Updates:** a fixed upgrade code, `6696b4f3-9458-4f6c-b0b1-f6d8c889acb5`, so a newer installer replaces the installed version in place. It must never change.
 - **Shortcuts:** a Start menu entry in a "Sonorune" group and a desktop shortcut, with the logo as a Windows icon. The build makes the `.ico` from `images/logo.png` (`./gradlew :app:windowsIcon`), so it always matches the logo: seven sizes from 16 to 256 px, as 32-bit bitmaps with transparency up to 128 px and PNG at 256 px. That is the standard layout; PNG at the smaller sizes broke Windows' older icon reader in a test.
 - **Metadata:** name "Sonorune", vendor "Allison Golden", the MIT license shown during installation, and a short description.
@@ -49,7 +50,9 @@ M10 turns Sonorune into something people install, not run from source: an instal
 ## Consequences
 
 - Building an installer needs Windows and WiX Toolset 3.14; `./gradlew build` itself doesn't, so CI keeps working on Linux.
+- `Sonorune.exe` (jpackage's launcher) starts the app as a second `Sonorune` process that owns the window; closing the app ends both.
 - The installer includes a Java runtime (tens of megabytes); in return, users install nothing else.
 - Unsigned installers get a SmartScreen warning until signing is added.
 - The upgrade code and the install folder are permanent: changing either would break updates.
-- A `Run` registry value left behind by an uninstall (if the setting was on) points at a missing program; Windows ignores it. The README tells users to turn the setting off before uninstalling.
+- Installing or updating needs permission from an administrator account once; running Sonorune doesn't.
+- A `Run` registry value (it is per user even though the program is installed for all users) left behind by an uninstall (if the setting was on) points at a missing program; Windows ignores it. The README tells users to turn the setting off before uninstalling.
