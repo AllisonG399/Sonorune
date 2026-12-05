@@ -34,6 +34,7 @@ Guidance for Claude Code when working in this repository.
 | HTTP out | `java.net.http.HttpClient` |
 | HTTP in | JDK lightweight HTTP server (`com.sun.net.httpserver`) |
 | Secure storage | `java-keyring` (Windows Credential Manager, macOS Keychain, Linux Secret Service) for the GitHub card token only, behind `CardTokenStore`, `infrastructure` only ([ADR 0017](docs/decisions/0017-token-storage.md)) |
+| Start at login | `jna-platform` (already bundled with `java-keyring`) writes the user's `Run` registry value, `infrastructure.startup` only, installed app on Windows only ([ADR 0018](docs/decisions/0018-packaging-and-release.md)) |
 | JSON | Jackson **3** (`tools.jackson.*`, unchecked exceptions), `infrastructure` only; typed DTO records, unknown fields ignored ([ADR 0009](docs/decisions/0009-json-parsing-with-jackson-3.md)) |
 | Logging | SLF4J + Logback: a rotating file in `logs/` in the data folder (1 MB per file, 14 days, 5 MB total) plus the console ([ADR 0013](docs/decisions/0013-logging.md)) |
 | Tests | JUnit Jupiter (JUnit 6 platform), Mockito (attached as a javaagent), AssertJ, JaCoCo |
@@ -54,7 +55,7 @@ sonorune/
 ├── infrastructure/  depends on core
 │   ├── com.sonorune.infrastructure.{database.configuration, database.repository,
 │   │     webscrobbler.receiver, webscrobbler.parser, webscrobbler.adapter,
-│   │     artwork.provider, artwork.cache, filesystem}
+│   │     artwork.provider, artwork.cache, filesystem, github, startup}
 │   └── src/main/resources/db/migration/   Flyway SQL
 ├── app/             depends on core + infrastructure + JavaFX; composition root
 │   ├── com.sonorune.app            Launcher (plain main), SonoruneApplication (JavaFX lifecycle)

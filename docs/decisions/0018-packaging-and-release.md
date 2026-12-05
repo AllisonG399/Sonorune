@@ -33,6 +33,11 @@ M10 turns Sonorune into something people install, not run from source: an instal
 - A setting, **"Start Sonorune when I sign in to Windows"**, off by default. It writes a value named `Sonorune` under the user's `HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Run` key, pointing at the installed `Sonorune.exe`, and removes it when turned off. No administrator rights are needed. The registry is written through `jna-platform`, which is already bundled (ADR 0017).
 - Started at login with "Keep recording when the window is closed" on, Sonorune starts quietly in the system tray; otherwise it opens its window.
 - Only the installed app offers the setting; when run from source, it is shown as unavailable.
+  - *How (step 6, 2026-12-04):* the value is `"C:\Program Files\Sonorune\Sonorune.exe" --login`. The installed app is recognised by the `jpackage.app-path` property that jpackage's launcher sets (checked in the packaged app: it reaches the process that owns the window). `infrastructure.startup` holds the registry code; `jna-platform` is now declared directly, at the version java-keyring already brings (5.13.0), so nothing new is bundled.
+  - The registry is the only record: the setting isn't kept in `sonorune.properties`, so it always shows what Windows will really do. Windows' Startup apps settings and Task Manager turn an entry off without deleting it, by writing a record under `...\Explorer\StartupApproved\Run`; Sonorune shows that as off with a note, and turning the setting on in Sonorune removes the record. Turning it off removes both values.
+  - If the value points at another location (Sonorune was installed elsewhere before), it is corrected when Settings reads it.
+  - A start at sign-in while Sonorune is already running leaves the running one alone (no window pops up). With the background setting on and a system tray available, the window stays hidden; if the settings can't be read, the window opens, so Sonorune never runs out of sight without a tray icon.
+  - Tests use a fake registry. A check against the real registry, with a throwaway value name that it removes again and that points at a program that doesn't exist, runs only on request: `./gradlew :infrastructure:test --tests "*SystemStartupRegistryCheckTest" -PstartupCheck`. *Run on 2026-12-04 on Windows 11:* passed, nothing left behind.
 
 **Third-party notices**
 
