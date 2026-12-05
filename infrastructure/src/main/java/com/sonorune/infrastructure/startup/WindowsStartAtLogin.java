@@ -31,12 +31,14 @@ public final class WindowsStartAtLogin implements StartAtLogin {
      *
      * @param registry where the values are kept
      * @param valueName the name of Sonorune's value ({@value #VALUE_NAME}; another in checks)
-     * @param executable the installed {@code Sonorune.exe}
+     * @param executable the installed {@code Sonorune.exe}, as a full path
      */
     WindowsStartAtLogin(StartupRegistry registry, String valueName, Path executable) {
         this.registry = Objects.requireNonNull(registry, "registry must not be null");
         this.valueName = Objects.requireNonNull(valueName, "value name must not be null");
-        this.command = "\"" + executable.toAbsolutePath() + "\" " + LOGIN_ARGUMENT;
+        // As given: jpackage's launcher always passes the full path. (Not toAbsolutePath(): on
+        // other systems, where the tests also run, a Windows path counts as relative.)
+        this.command = "\"" + executable + "\" " + LOGIN_ARGUMENT;
     }
 
     /**
