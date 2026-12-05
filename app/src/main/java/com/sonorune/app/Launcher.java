@@ -3,8 +3,10 @@ package com.sonorune.app;
 import com.sonorune.app.ui.errors.UncaughtErrorHandler;
 import com.sonorune.infrastructure.filesystem.AppDataPaths;
 import com.sonorune.infrastructure.filesystem.SingleInstance;
+import com.sonorune.infrastructure.startup.StartAtLogin;
 import java.io.UncheckedIOException;
 import java.nio.file.Path;
+import java.util.List;
 import java.util.Optional;
 import javafx.application.Application;
 import javafx.application.Platform;
@@ -23,7 +25,9 @@ import org.slf4j.LoggerFactory;
  * application later adds the error banner to it.
  *
  * <p>Only one Sonorune runs at a time ({@link SingleInstance}): if one is already running, this
- * launch asks it to show its window and exits, without opening a window or touching the port.
+ * launch asks it to show its window and exits, without opening a window or touching the port. A
+ * start by Windows at sign-in ({@value StartAtLogin#LOGIN_ARGUMENT}, ADR 0018) leaves a running
+ * Sonorune as it is.
  */
 public final class Launcher {
 
@@ -54,6 +58,10 @@ public final class Launcher {
             return;
         }
         if (instance.isEmpty()) {
+            if (List.of(args).contains(StartAtLogin.LOGIN_ARGUMENT)) {
+                log.info("Sonorune is already running; nothing to start at sign-in");
+                return;
+            }
             log.info("Sonorune is already running; asking it to show its window");
             try {
                 SingleInstance.requestShow(dataDirectory);
