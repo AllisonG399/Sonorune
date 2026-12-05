@@ -2,6 +2,7 @@ package com.sonorune.app;
 
 import com.sonorune.app.config.AppServices;
 import com.sonorune.app.config.AppVersion;
+import com.sonorune.app.config.ThirdPartyNotices;
 import com.sonorune.app.ui.about.AboutController;
 import com.sonorune.app.ui.background.BackgroundController;
 import com.sonorune.app.ui.background.BackgroundViewModel;
@@ -308,6 +309,24 @@ public final class SonoruneApplication extends Application {
                         });
     }
 
+    /** Opens the third-party notices that ship with the installed app (ADR 0018). */
+    private void openNotices(Path file) {
+        BackgroundRunner.deliveringToFxThread(settingsWorker)
+                .run(
+                        "Opening the third-party notices",
+                        () -> {
+                            if (!Files.isRegularFile(file)) {
+                                throw new IOException(
+                                        "The third-party notices are missing: " + file);
+                            }
+                            return file.toUri().toString();
+                        },
+                        getHostServices()::showDocument,
+                        failure -> {
+                            // Already logged; nothing else to show.
+                        });
+    }
+
     private void updateTray() {
         if (background.isRunningInBackground()) {
             tray.show();
@@ -444,7 +463,9 @@ public final class SonoruneApplication extends Application {
             return new BackgroundController(background);
         }
         if (type == AboutController.class) {
-            return new AboutController(AppVersion.current());
+            return new AboutController(
+                    AppVersion.current(),
+                    ThirdPartyNotices.expected().map(file -> () -> openNotices(file)));
         }
         if (type == GitHubCardController.class) {
             return new GitHubCardController(cardSettings);
