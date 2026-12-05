@@ -36,7 +36,10 @@ M10 turns Sonorune into something people install, not run from source: an instal
 
 **Third-party notices**
 
-- `THIRD-PARTY-NOTICES.md` lists every bundled library with its license and copyright notice, including JavaFX and the Java runtime (GPL 2 with the Classpath Exception) and the libraries of ADR 0017. A build task generates it from the libraries' metadata, so it stays correct when a version changes; it ships inside the installed app and is kept in the repository.
+- `THIRD-PARTY-NOTICES.md` lists every bundled library with its license and copyright notice, including JavaFX and the Java runtime (GPL 2 with the Classpath Exception) and the libraries of ADR 0017. A build task (`./gradlew :app:thirdPartyNotices`) generates it from the libraries' metadata, so it stays correct when a version changes; it ships inside the installed app and is kept in the repository.
+  - *How (step 5, 2026-12-04):* the version, license names, and project page come from each library's POM, following parent POMs (java-keyring, dbus-java, logback, and Jackson declare their license only there). The license and notice texts come from the files inside each jar (`META-INF/LICENSE`, `NOTICE`, and similar); a text shared by several libraries is printed once. Six jars carry no such file (dbus-java, java-keyring, secret-service, hkdf, logback, JavaFX): their upstream license text, taken at the bundled version, is kept in `app/src/packaging/notices/<group>.txt`. The build fails if a library has neither, so a new library can't ship without its notice. No plugin is added: the task is a few dozen lines in `app/build.gradle.kts`.
+  - The Java runtime's own licenses and third-party notices are the `legal` folder `jlink` puts in `runtime\legal`; the notices file points there instead of copying them.
+  - The installed copy is `C:\Program Files\Sonorune\app\THIRD-PARTY-NOTICES.txt`, plain text so Windows opens it in Notepad. A "Third-party notices" link under the version line in Settings opens it; when Sonorune runs from source there is no such file, and the link is hidden.
 
 **Code signing**
 

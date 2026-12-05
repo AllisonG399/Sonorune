@@ -60,7 +60,8 @@ The installer is built on Windows with the JDK's `jlink` and `jpackage` and the 
 - `./gradlew :app:jpackageImage` builds `app/build/jpackage/image/Sonorune/`: `Sonorune.exe` with Sonorune's own Java runtime, trimmed by `jlink` to the modules in `runtimeModules` (`app/build.gradle.kts`). Run it straight from there to test the packaged app; use a separate data folder (see above) to keep your real history out of it.
 - `./gradlew :app:jpackageMsi` builds `app/build/jpackage/installer/Sonorune-<version>.msi` (needs the WiX Toolset 3.14). It installs for all users to `C:\Program Files\Sonorune`. The installer version drops `-SNAPSHOT`.
 - **When a library changes**, check the runtime modules: run `jdeps --ignore-missing-deps --print-module-deps --multi-release 21 *.jar` in `app/build/jpackage/input` and add anything new to `runtimeModules`. Modules loaded only indirectly (TLS, `jdk.zipfs`, logback's optional ones) are listed there with a reason. A missing one shows as `NoClassDefFoundError` or a TLS failure in the packaged app's log.
-- These tasks run only on Windows and aren't part of `./gradlew build`.
+- `./gradlew :app:thirdPartyNotices` writes `THIRD-PARTY-NOTICES.md` in the repository root and in `app/build/packaging/`, from the bundled libraries' POMs (version, license, project page, parent POMs included) and the license and notice files inside their jars. Jars without any get their upstream text from `app/src/packaging/notices/<group>.txt` (see the README there); the task fails if a library has neither. `jpackageImage` runs it and ships the file as `app\THIRD-PARTY-NOTICES.txt`, which the "Third-party notices" link in Settings opens (the link is hidden when running from source). **When a library is added or updated,** commit the regenerated file, and refresh any hand-kept text for that library.
+- These tasks run only on Windows and aren't part of `./gradlew build` (`thirdPartyNotices` runs anywhere).
 
 ## Tests
 
