@@ -6,6 +6,18 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-04
+
+The first release of Sonorune, for Windows: a private record of the music you play on YouTube Music, kept on your own computer. Web Scrobbler tells Sonorune what you play; nothing is sent anywhere else.
+
+- **Your recent music at a glance:** what you're listening to now and your five most recent plays, with album covers, titles, artists, and albums.
+- **Nothing gets lost:** every play is saved in a local database. If the database can't be written, the play is kept and saved later. The database is checked at start, and backed up before an upgrade.
+- **Keeps recording in the background:** with the window closed, Sonorune can stay in the system tray, and it can start when you sign in to Windows. Both are off until you turn them on in Settings.
+- **Optional GitHub music card:** a card of your music on your GitHub profile, in Sonorune's look, updated at most every 10 minutes. The token is kept in Windows Credential Manager.
+- **Simple to install:** a Windows installer with Java included. Your history stays in `%LOCALAPPDATA%\Sonorune` through updates and uninstalls.
+
+The installer isn't code-signed yet, so Windows may warn you before it runs; the [README](README.md#install-windows) explains what to click.
+
 ### Added
 
 - Gradle multi-module build (`core`, `infrastructure`, `app`) with Kotlin DSL, a version catalog, and a shared `buildSrc` convention plugin.
@@ -76,3 +88,6 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Every received webhook is logged (`Received a '<event>' webhook`), and so are duplicate plays, so it's always clear whether Web Scrobbler sent something.
 - SQLite persistence in `infrastructure`: the sqlite-jdbc driver and Flyway, the `V1` schema migration (ADR 0006), a connection factory that enforces foreign keys on every connection, and the per-OS data folder (`AppDataPaths`).
 - JDBC repositories for artists, albums, tracks, and listening events, with integration tests on temporary databases. Duplicate plays are ignored atomically, and the five most recent plays are read in one query that uses the `listening_event_recent` index.
+
+[Unreleased]: https://github.com/AllisonG399/Sonorune/compare/v0.1.0...develop
+[0.1.0]: https://github.com/AllisonG399/Sonorune/releases/tag/v0.1.0
