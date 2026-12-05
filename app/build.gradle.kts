@@ -3,7 +3,14 @@ import java.awt.image.BufferedImage
 import java.io.ByteArrayOutputStream
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
+import java.util.zip.ZipFile
 import javax.imageio.ImageIO
+import javax.xml.parsers.DocumentBuilderFactory
+import org.gradle.api.artifacts.component.ModuleComponentIdentifier
+import org.gradle.api.artifacts.result.ResolvedArtifactResult
+import org.gradle.maven.MavenModule
+import org.gradle.maven.MavenPomArtifact
+import org.w3c.dom.Element
 
 plugins {
     id("sonorune.java-conventions")
@@ -141,7 +148,7 @@ abstract class WindowsIconTask : DefaultTask() {
     }
 }
 
-val windowsIcon by tasks.registering(WindowsIconTask::class) {
+val windowsIcon = tasks.register<WindowsIconTask>("windowsIcon") {
     group = "packaging"
     description = "Builds the Windows icon (.ico) from images/logo.png."
     logo.set(layout.projectDirectory.file("src/main/resources/images/logo.png"))
@@ -152,12 +159,193 @@ val windowsIcon by tasks.registering(WindowsIconTask::class) {
 val packageVersion = project.version.toString().removeSuffix("-SNAPSHOT")
 val packagingDir = layout.buildDirectory.dir("jpackage")
 
-/** Sonorune's jars and every library it needs at runtime (JavaFX's Windows jars included). */
-val jpackageInput by tasks.registering(Sync::class) {
+// --- Third-party notices (ADR 0018) ---
+
+/** What a library's POM says about it, with what it inherits from its parent POMs. */
+data class PomInfo(val name: String?, val url: String?, val licenses: List<Pair<String, String?>>)
+
+/** A bundled library and the notices that go with it. */
+data class BundledLibrary(
+    val coordinates: String,
+    val version: String,
+    val pom: PomInfo,
+    val texts: List<Pair<String, String>>, // where the text came from, and the text
+)
+
+// The POM file of group:artifact:version, from the same repositories as the build.
+fun pomFile(coordinates: String): File? {
+    val (group, module, version) = coordinates.split(":")
+    return dependencies.createArtifactResolutionQuery()
+        .forModule(group, module, version)
+        .withArtifacts(MavenModule::class.java, MavenPomArtifact::class.java)
+        .execute().resolvedComponents
+        .flatMap { it.getArtifacts(MavenPomArtifact::class.java) }
+        .filterIsInstance<ResolvedArtifactResult>()
+        .firstOrNull()?.file
+}
+
+/** Reads a POM and its parents: the nearest name, project URL, and licenses win. */
+fun readPom(coordinates: String): PomInfo {
+    var name: String? = null
+    var url: String? = null
+    var licenses: List<Pair<String, String?>> = emptyList()
+    var next: String? = coordinates
+    var first = true
+    while (next != null) {
+        val file = pomFile(next) ?: throw GradleException("No POM found for $next")
+        val factory = DocumentBuilderFactory.newInstance()
+        factory.setFeature("http://apache.org/xml/features/disallow-doctype-decl", true)
+        val root = factory.newDocumentBuilder().parse(file).documentElement
+        fun child(parent: Element, tag: String): Element? {
+            val nodes = parent.childNodes
+            return (0 until nodes.length).map { nodes.item(it) }
+                .filterIsInstance<Element>().firstOrNull { it.tagName == tag }
+        }
+        fun text(parent: Element, tag: String): String? =
+            child(parent, tag)?.textContent?.trim()?.takeIf { it.isNotEmpty() && "\${" !in it }
+        if (first) name = text(root, "name") // a parent's name is another project's
+        if (url == null) url = text(root, "url")
+        if (licenses.isEmpty()) {
+            val list = child(root, "licenses")
+            if (list != null) {
+                val nodes = list.getElementsByTagName("license")
+                licenses = (0 until nodes.length).map { nodes.item(it) as Element }
+                    .mapNotNull { l -> text(l, "name")?.let { it to text(l, "url") } }
+            }
+        }
+        next = child(root, "parent")?.let { p ->
+            listOf("groupId", "artifactId", "version").map { text(p, it) }
+                .takeIf { parts -> parts.all { it != null } }?.joinToString(":")
+        }
+        first = false
+    }
+    return PomInfo(name, url, licenses)
+}
+
+val noticeName = Regex("(LICENSE|NOTICE|COPYING)([._-][^/]*)?")
+
+/** The license and notice files a jar carries, such as META-INF/LICENSE and META-INF/NOTICE. */
+fun noticesInJar(jar: File): List<Pair<String, String>> =
+    ZipFile(jar).use { zip ->
+        zip.entries().asSequence()
+            .filter { !it.isDirectory }
+            .filter { noticeName.matches(it.name.substringAfterLast('/')) }
+            .filter { !it.name.endsWith(".class") }
+            .sortedBy { it.name }
+            .map { "${jar.name}!/${it.name}" to zip.getInputStream(it).readBytes().toString(Charsets.UTF_8) }
+            .toList()
+    }
+
+val noticesSources = layout.projectDirectory.dir("src/packaging/notices")
+val noticesFile = layout.buildDirectory.file("packaging/THIRD-PARTY-NOTICES.md")
+val noticesInRepository = rootProject.layout.projectDirectory.file("THIRD-PARTY-NOTICES.md")
+
+/**
+ * Writes THIRD-PARTY-NOTICES.md: every library in the installed app with its version, license,
+ * project page, and license and notice texts, from the libraries' own POMs and jars, plus the
+ * hand-kept texts in src/packaging/notices for jars that carry none. Fails if a library has no
+ * notice at all. Also updates the copy in the repository.
+ */
+val thirdPartyNotices = tasks.register("thirdPartyNotices") {
     group = "packaging"
-    description = "Collects Sonorune's jars and libraries for jpackage."
+    description = "Generates THIRD-PARTY-NOTICES.md from the bundled libraries' metadata."
+    val runtime = configurations.runtimeClasspath
+    val javaHome = jdk21
+    inputs.files(runtime)
+    inputs.dir(noticesSources)
+    inputs.property("version", packageVersion)
+    outputs.file(noticesFile)
+    outputs.file(noticesInRepository)
+    doLast {
+        val sources = noticesSources.asFile
+        val libraries = runtime.get().incoming.artifacts.artifacts
+            .mapNotNull { artifact ->
+                val id = artifact.id.componentIdentifier
+                if (id !is ModuleComponentIdentifier) {
+                    return@mapNotNull null // Sonorune's own modules
+                }
+                val coordinates = "${id.group}:${id.module}:${id.version}"
+                val handKept = listOf("${id.group}.${id.module}.txt", "${id.group}.txt")
+                    .map { File(sources, it) }.firstOrNull { it.isFile }
+                    ?.let { listOf("src/packaging/notices/${it.name}" to it.readText()) }
+                    .orEmpty()
+                val texts = noticesInJar(artifact.file) + handKept
+                if (texts.isEmpty()) {
+                    throw GradleException(
+                        "$coordinates carries no license or notice file. Add its upstream" +
+                            " license text as app/src/packaging/notices/${id.group}.txt (see the" +
+                            " README there).")
+                }
+                BundledLibrary("${id.group}:${id.module}", id.version, readPom(coordinates), texts)
+            }
+            .sortedBy { it.coordinates }
+
+        val release = javaHome.get().file("release").asFile.readLines()
+            .mapNotNull { line -> line.split('=', limit = 2).takeIf { it.size == 2 } }
+            .associate { (key, value) -> key to value.trim('"') }
+        val runtimeVersion = release["JAVA_RUNTIME_VERSION"] ?: release["JAVA_VERSION"] ?: "21"
+        val runtimeVendor = release["IMPLEMENTOR"] ?: "OpenJDK"
+
+        fun licenseText(pom: PomInfo) = pom.licenses.joinToString(", or ") { (name, url) ->
+            if (url != null) "[$name]($url)" else name
+        }.ifEmpty { "see the texts below" }
+
+        val out = StringBuilder()
+        out.append("# Third-party notices\n\n")
+        out.append("Sonorune $packageVersion includes the open-source software listed here. Each part")
+        out.append(" keeps its own license. Sonorune's own code is under the MIT license ([LICENSE](LICENSE)).\n\n")
+        out.append("This file is generated by `./gradlew :app:thirdPartyNotices` from the libraries'")
+        out.append(" own metadata (ADR 0018); don't edit it by hand. The installed app has a copy in")
+        out.append(" `C:\\Program Files\\Sonorune\\app\\THIRD-PARTY-NOTICES.txt`, opened from Settings.\n\n")
+        out.append("## Summary\n\n| Library | Version | License |\n|---|---|---|\n")
+        out.append("| Java runtime ($runtimeVendor) | $runtimeVersion | GPL 2.0 with the Classpath Exception |\n")
+        libraries.forEach { lib ->
+            val licenses = lib.pom.licenses.joinToString(" or ") { it.first }.ifEmpty { "see below" }
+            val name = lib.pom.name?.takeIf { it != lib.coordinates }
+                ?.let { "$it (`${lib.coordinates}`)" } ?: "`${lib.coordinates}`"
+            out.append("| $name | ${lib.version} | $licenses |\n")
+        }
+        out.append("\n## Java runtime\n\n")
+        out.append("Sonorune ships its own Java runtime: $runtimeVendor $runtimeVersion, trimmed with")
+        out.append(" `jlink`. It is licensed under the GNU General Public License, version 2, with the")
+        out.append(" Classpath Exception (https://openjdk.org/legal/gplv2+ce.html). Its license and the")
+        out.append(" notices of the code it includes are in the installed app's `runtime\\legal` folder,")
+        out.append(" one folder per Java module.\n")
+        val seen = mutableMapOf<String, String>() // a text, normalised -> the library it came with
+        libraries.forEach { lib ->
+            val title = "${lib.pom.name?.takeIf { it != lib.coordinates } ?: lib.coordinates.substringAfter(':')} ${lib.version}"
+            out.append("\n## $title\n\n")
+            out.append("- Maven: `${lib.coordinates}:${lib.version}`\n")
+            lib.pom.url?.let { out.append("- Project: $it\n") }
+            out.append("- License: ${licenseText(lib.pom)}\n")
+            lib.texts.forEach { (source, text) ->
+                val key = text.replace(Regex("\\s+"), " ").trim()
+                val first = seen[key]
+                if (first != null) {
+                    out.append("\n`$source`: the same text as under $first.\n")
+                } else {
+                    seen[key] = title
+                    val fence = if ("```" in text) "~~~~" else "```"
+                    out.append("\n`$source`:\n\n${fence}text\n")
+                    out.append(text.replace("\r\n", "\n").trimEnd()).append("\n$fence\n")
+                }
+            }
+        }
+        val content = out.toString()
+        noticesFile.get().asFile.apply { parentFile.mkdirs() }.writeText(content)
+        noticesInRepository.asFile.writeText(content)
+    }
+}
+
+/** Sonorune's jars and every library it needs at runtime (JavaFX's Windows jars included). */
+val jpackageInput = tasks.register<Sync>("jpackageInput") {
+    group = "packaging"
+    description = "Collects Sonorune's jars and libraries, and the third-party notices, for jpackage."
     from(tasks.jar)
     from(configurations.runtimeClasspath)
+    // A .txt copy, so Windows opens it in Notepad from the Settings link.
+    dependsOn(thirdPartyNotices)
+    from(noticesFile) { rename { "THIRD-PARTY-NOTICES.txt" } }
     into(packagingDir.map { it.dir("input") })
 }
 
@@ -183,12 +371,12 @@ val jdk21 = javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.o
 
 // jlink refuses to write into a folder that exists, and Gradle creates a task's output folder
 // before it runs: so the task's output is the parent, and jlink creates "runtime" inside it.
-val cleanRuntime by tasks.registering(Delete::class) {
+val cleanRuntime = tasks.register<Delete>("cleanRuntime") {
     delete(packagingDir.map { it.dir("jlink") })
 }
 
 /** A Java runtime trimmed to the modules above, so the installer stays small. */
-val jlinkRuntime by tasks.registering(Exec::class) {
+val jlinkRuntime = tasks.register<Exec>("jlinkRuntime") {
     group = "packaging"
     description = "Builds Sonorune's trimmed Java runtime with jlink."
     dependsOn(cleanRuntime)
@@ -205,12 +393,12 @@ val jlinkRuntime by tasks.registering(Exec::class) {
     )
 }
 
-val cleanImage by tasks.registering(Delete::class) {
+val cleanImage = tasks.register<Delete>("cleanImage") {
     delete(packagingDir.map { it.dir("image") })
 }
 
 /** The ready-to-run app folder: Sonorune.exe, its runtime, and its jars. */
-val jpackageImage by tasks.registering(Exec::class) {
+val jpackageImage = tasks.register<Exec>("jpackageImage") {
     group = "packaging"
     description = "Builds the Sonorune app folder with jpackage (Windows)."
     dependsOn(cleanImage, jpackageInput, jlinkRuntime, windowsIcon)
@@ -239,7 +427,7 @@ val jpackageImage by tasks.registering(Exec::class) {
     )
 }
 
-val cleanInstaller by tasks.registering(Delete::class) {
+val cleanInstaller = tasks.register<Delete>("cleanInstaller") {
     delete(packagingDir.map { it.dir("installer") })
 }
 
@@ -248,7 +436,7 @@ val cleanInstaller by tasks.registering(Delete::class) {
  * each user's data folder (%LOCALAPPDATA%\Sonorune), with a fixed upgrade code so newer versions
  * update in place. Needs the WiX Toolset 3.14.
  */
-val jpackageMsi by tasks.registering(Exec::class) {
+val jpackageMsi = tasks.register<Exec>("jpackageMsi") {
     group = "packaging"
     description = "Builds the Sonorune MSI installer with jpackage and WiX 3.14 (Windows)."
     dependsOn(cleanInstaller, jpackageImage)
