@@ -21,6 +21,10 @@ dependencies {
     // Keeps the GitHub card's token in the operating system's secure storage (ADR 0017). Only
     // the github package uses it, behind core's CardTokenStore port.
     implementation(libs.java.keyring)
+
+    // "Start Sonorune when I sign in to Windows" (ADR 0018): reads and writes the user's Run
+    // registry value. Only the startup package uses it.
+    implementation(libs.jna.platform)
 }
 
 tasks.test {
@@ -29,4 +33,6 @@ tasks.test {
     systemProperty("sonorune.keyringCheck", providers.gradleProperty("keyringCheck").isPresent.toString())
     systemProperty(
         "sonorune.keyringCheckKeep", providers.gradleProperty("keyringCheckKeep").isPresent.toString())
+    // The real-registry check for start at login, with a throwaway value: -PstartupCheck
+    systemProperty("sonorune.startupCheck", providers.gradleProperty("startupCheck").isPresent.toString())
 }
