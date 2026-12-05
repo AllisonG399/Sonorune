@@ -86,6 +86,12 @@ After a build, each module writes reports to `<module>/build/reports/`:
 
 `.github/workflows/ci.yml` runs on every push and on pull requests to `develop` and `main`. It sets up JDK 21, runs `spotlessCheck`, then `build`, and uploads reports as an artifact. Dependabot opens weekly grouped updates for Gradle dependencies and GitHub Actions against `develop`.
 
+`.github/workflows/release.yml` builds the Windows installer when a `v*` tag is pushed and attaches it, with its SHA-256, to a **draft** GitHub Release ([ADR 0018](../decisions/0018-packaging-and-release.md)). Its checks are PowerShell scripts in `.github/scripts/`, which also run locally:
+
+- `release-version.ps1 [-Tag v0.1.0]`: the installer version; with a tag, fails unless it matches `gradle.properties` exactly.
+- `check-notices.ps1`: after `:app:thirdPartyNotices`, fails if the committed `THIRD-PARTY-NOTICES.md` is out of date.
+- `release-notes.ps1 -Version 0.1.0 -Sha256 <hash> -Out notes.md`: the release notes from the CHANGELOG section `## [0.1.0]`.
+
 For the branching workflow and pull request rules, see [CONTRIBUTING.md](../../CONTRIBUTING.md).
 
 ## SpotBugs suppressions
