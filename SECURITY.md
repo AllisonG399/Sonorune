@@ -2,7 +2,14 @@
 
 ## Supported versions
 
-Sonorune hasn't had a release yet. Until version 1.0, security fixes go into the `develop` branch and the next release.
+| Version | Supported |
+|---|---|
+| 0.1.x (the latest release) | Yes |
+| Anything older, or a build from source | Update to the latest release |
+
+Until version 1.0, only the latest release gets security fixes: they go into the `develop` branch and ship in the next release.
+
+**Downloads.** Get Sonorune only from this repository's [Releases](https://github.com/AllisonG399/Sonorune/releases) page. Each installer is built by the release workflow on GitHub's own runners and comes with its SHA-256 checksum: check it with `Get-FileHash` before installing. The installer isn't code-signed yet, so Windows shows "Unknown publisher"; the checksum is how you know the file is the one the workflow built ([ADR 0018](docs/decisions/0018-packaging-and-release.md)).
 
 ## Reporting a vulnerability
 

@@ -6,6 +6,18 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-04
+
+The first release of Sonorune, for Windows: a private record of the music you play on YouTube Music, kept on your own computer. Web Scrobbler tells Sonorune what you play; nothing is sent anywhere else.
+
+- **Your recent music at a glance:** what you're listening to now and your five most recent plays, with album covers, titles, artists, and albums.
+- **Nothing gets lost:** every play is saved in a local database. If the database can't be written, the play is kept and saved later. The database is checked at start, and backed up before an upgrade.
+- **Keeps recording in the background:** with the window closed, Sonorune can stay in the system tray, and it can start when you sign in to Windows. Both are off until you turn them on in Settings.
+- **Optional GitHub music card:** a card of your music on your GitHub profile, in Sonorune's look, updated at most every 10 minutes. The token is kept in Windows Credential Manager.
+- **Simple to install:** a Windows installer with Java included. Your history stays in `%LOCALAPPDATA%\Sonorune` through updates and uninstalls.
+
+The installer isn't code-signed yet, so Windows may warn you before it runs; the [README](README.md#install-windows) explains what to click.
+
 ### Added
 
 - Gradle multi-module build (`core`, `infrastructure`, `app`) with Kotlin DSL, a version catalog, and a shared `buildSrc` convention plugin.
@@ -66,6 +78,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - `CardPublishingService`: decides when the card is published. Checked once a minute on its own thread, it publishes only when the card is on, set up, and changed, at most every 10 minutes; an ended song turns into "Last played" by the same rule. Temporary failures are retried, a rejected token or missing access stops the tries until the settings or the token change, and "Publish now" skips the wait. Off by default; nothing here can affect recording.
 - "GitHub card" in Settings: turn the card on (off by default), enter the repository (checked before saving), save or remove the token (the window afterwards only says whether one is saved), see the status in plain words, "Publish now", and "Open preview" to see the current card in the browser without publishing. The settings are kept in `sonorune.properties`; the token only in the system's secure storage.
 - The GitHub card is live: ADR 0007 is accepted. The README explains how to set it up (a fine-grained token for one repository with Contents: read and write), and SECURITY.md how the token is handled and what to do if it leaks.
+- ADR 0018: how Sonorune is packaged and released. A Windows MSI (version 0.1.0) with Java included, installed to `C:\Program Files\Sonorune`, so installing, updating, and uninstalling never touch your data; an opt-in "start at login" setting; generated third-party notices; and draft releases built from version tags.
+- Sonorune's version (from `gradle.properties`) is built into the app: it shows at the bottom of Settings ("Sonorune 0.1.0 · MIT license") and in the log's first line.
+- The Windows icon is built from the logo (`./gradlew :app:windowsIcon`): seven sizes from 16 to 256 px in the standard `.ico` layout.
+- Packaging tasks (Windows): `./gradlew :app:jpackageImage` builds a ready-to-run folder with `Sonorune.exe` and its own trimmed Java runtime (51 MB, from `jlink`); `./gradlew :app:jpackageMsi` builds `Sonorune-0.1.0.msi` (about 66 MB) with Start menu and desktop shortcuts, the license, and the fixed upgrade code. Neither is part of `./gradlew build`.
+- `THIRD-PARTY-NOTICES.md`: every library Sonorune ships, with its version, license, project page, and license and notice texts, plus JavaFX and the Java runtime. `./gradlew :app:thirdPartyNotices` generates it from the libraries' own POMs and jars (hand-kept upstream texts in `app/src/packaging/notices` cover jars that carry none, and the build fails if a library has no notice at all). The installed app has a copy, opened from a "Third-party notices" link under the version in Settings.
+- A release workflow (`.github/workflows/release.yml`): pushing a version tag such as `v0.1.0` builds and tests Sonorune on Windows, builds the MSI with WiX (downloaded and checked against its SHA-256), and attaches it and its SHA-256 checksum to a draft GitHub Release with notes from this changelog. It checks that the tag matches the version, comes from `main`, and that the third-party notices are current. Nothing is published until the maintainer publishes the draft.
+- "Start Sonorune when I sign in to Windows" in Settings (installed app only, off by default; ADR 0018). It adds Sonorune to your Windows startup programs (your user's `Run` registry value, no administrator rights). With "Keep recording when the window is closed" on, Sonorune then starts quietly in the system tray; otherwise its window opens. If you turned Sonorune off in Windows' Startup apps settings, Sonorune shows that, and checking the box turns it back on.
 - Every received webhook is logged (`Received a '<event>' webhook`), and so are duplicate plays, so it's always clear whether Web Scrobbler sent something.
 - SQLite persistence in `infrastructure`: the sqlite-jdbc driver and Flyway, the `V1` schema migration (ADR 0006), a connection factory that enforces foreign keys on every connection, and the per-OS data folder (`AppDataPaths`).
 - JDBC repositories for artists, albums, tracks, and listening events, with integration tests on temporary databases. Duplicate plays are ignored atomically, and the five most recent plays are read in one query that uses the `listening_event_recent` index.
+
+[Unreleased]: https://github.com/AllisonG399/Sonorune/compare/v0.1.0...develop
+[0.1.0]: https://github.com/AllisonG399/Sonorune/releases/tag/v0.1.0

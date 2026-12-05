@@ -15,6 +15,9 @@ jackson = "3.3.0"
 # Stores the GitHub card token in the OS keystore (Windows Credential Manager, macOS Keychain,
 # Linux Secret Service). BSD 3-Clause. See ADR 0017.
 java-keyring = "1.0.4"
+# Writes the "start at login" value in the Windows registry (ADR 0018). Already bundled through
+# java-keyring; kept at the version java-keyring brings. LGPL 2.1 or Apache 2.0.
+jna = "5.13.0"
 
 # Build tooling
 spotless = "8.9.0"
@@ -37,6 +40,7 @@ sqlite-jdbc = { module = "org.xerial:sqlite-jdbc", version.ref = "sqlite-jdbc" }
 flyway-core = { module = "org.flywaydb:flyway-core", version.ref = "flyway" }
 jackson-databind = { module = "tools.jackson.core:jackson-databind", version.ref = "jackson" }
 java-keyring = { module = "com.github.javakeyring:java-keyring", version.ref = "java-keyring" }
+jna-platform = { module = "net.java.dev.jna:jna-platform", version.ref = "jna" }
 
 # Gradle plugins used by the buildSrc convention plugin
 spotless-gradle-plugin = { module = "com.diffplug.spotless:spotless-plugin-gradle", version.ref = "spotless" }

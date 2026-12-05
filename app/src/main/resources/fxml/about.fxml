@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.scene.control.Hyperlink?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.layout.VBox?>
+
+<!-- Sonorune's version and license, and the third-party notices (installed app only), at the
+     bottom of the settings section (ADR 0018). -->
+<VBox xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1"
+      fx:controller="com.sonorune.app.ui.about.AboutController"
+      styleClass="setting">
+    <Label fx:id="versionLine" styleClass="setting-note-plain"/>
+    <Hyperlink fx:id="noticesLink" text="Third-party notices" onAction="#onOpenNotices"
+               styleClass="text-link"/>
+</VBox>

@@ -41,7 +41,7 @@ Running in the background, with the window closed and an icon in the system tray
 
 **Later (not in this decision)**
 
-- Starting Sonorune automatically at login. This differs on each OS (Windows startup folder, macOS login item, Linux autostart file) and fits with the installers in M10.
+- Starting Sonorune automatically at login. This differs on each OS (Windows startup folder, macOS login item, Linux autostart file) and fits with the installers in M10. *Decided in M10 (ADR 0018):* a Windows setting, off by default, using the user's `Run` registry key; started at login with this setting on, Sonorune starts in the tray.
 
 ## Consequences
 

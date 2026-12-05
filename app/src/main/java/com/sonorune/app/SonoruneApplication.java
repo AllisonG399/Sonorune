@@ -1,9 +1,14 @@
 package com.sonorune.app;
 
 import com.sonorune.app.config.AppServices;
+import com.sonorune.app.config.AppVersion;
+import com.sonorune.app.config.ThirdPartyNotices;
+import com.sonorune.app.ui.about.AboutController;
 import com.sonorune.app.ui.background.BackgroundController;
 import com.sonorune.app.ui.background.BackgroundViewModel;
 import com.sonorune.app.ui.background.CloseNotice;
+import com.sonorune.app.ui.background.StartAtLoginController;
+import com.sonorune.app.ui.background.StartAtLoginViewModel;
 import com.sonorune.app.ui.background.SystemTrayIcon;
 import com.sonorune.app.ui.common.BackgroundRunner;
 import com.sonorune.app.ui.common.HeaderController;
@@ -29,6 +34,7 @@ import com.sonorune.core.domain.model.CardToken;
 import com.sonorune.core.ports.CardTokenStoreException;
 import com.sonorune.infrastructure.filesystem.BackgroundSettings;
 import com.sonorune.infrastructure.filesystem.SingleInstance;
+import com.sonorune.infrastructure.startup.StartAtLogin;
 import java.io.IOException;
 import java.net.URI;
 import java.net.URL;
@@ -62,6 +68,10 @@ import org.slf4j.LoggerFactory;
  * <p>Closing the window doesn't simply quit (ADR 0012): with "Keep recording when the window is
  * closed" on, the window hides and Sonorune stays in the system tray; otherwise a notice first
  * warns that recording stops. So JavaFX's automatic exit is off, and Sonorune quits explicitly.
+ *
+ * <p>Started by Windows at sign-in (ADR 0018), the window waits for the background settings: with
+ * "Keep recording when the window is closed" on, Sonorune starts quietly in the system tray;
+ * otherwise, or if the settings can't be read, the window opens as usual.
  */
 public final class SonoruneApplication extends Application {
 
@@ -101,6 +111,11 @@ public final class SonoruneApplication extends Application {
             new BackgroundViewModel(
                     services::saveBackgroundSettings,
                     BackgroundRunner.deliveringToFxThread(settingsWorker));
+    // Starting at sign-in (ADR 0018): the registry is read and written on the settings worker.
+    private final StartAtLoginViewModel startAtLogin =
+            new StartAtLoginViewModel(
+                    StartAtLogin.forCurrentSystem(),
+                    BackgroundRunner.deliveringToFxThread(settingsWorker));
     // The GitHub card's settings (ADR 0007): blocking work on the settings worker.
     private final GitHubCardViewModel cardSettings =
             new GitHubCardViewModel(
@@ -116,6 +131,8 @@ public final class SonoruneApplication extends Application {
     private static volatile SingleInstance singleInstance;
 
     private Stage window;
+    // Started by Windows at sign-in: the window waits until the settings say whether to open.
+    private boolean startedAtLogin;
     // Set once shutting down has begun, by Quit or by the system (logoff, shutdown): only once.
     private final AtomicBoolean shuttingDown = new AtomicBoolean();
 
@@ -132,11 +149,16 @@ public final class SonoruneApplication extends Application {
     @Override
     public void start(Stage stage) throws IOException {
         LOG.info(
-                "Sonorune starting (Java {}, {} {})",
+                "Sonorune {} starting (Java {}, {} {})",
+                AppVersion.current(),
                 System.getProperty("java.version"),
                 System.getProperty("os.name"),
                 System.getProperty("os.version"));
         window = stage;
+        startedAtLogin = getParameters().getRaw().contains(StartAtLogin.LOGIN_ARGUMENT);
+        if (startedAtLogin) {
+            LOG.info("Started by Windows at sign-in");
+        }
         Platform.setImplicitExit(false); // hiding the window to the tray must not quit
         // The crash safety net, now with the banner: an error in the window is logged and shown.
         UncaughtErrorHandler errors =
@@ -172,7 +194,9 @@ public final class SonoruneApplication extends Application {
                     event.consume(); // the decision is ours: hide, ask, or quit
                     onCloseRequested();
                 });
-        stage.show();
+        if (!startedAtLogin) {
+            stage.show(); // at sign-in, the background settings decide (loadBackgroundSettings)
+        }
 
         // Live updates (Observer): each new play reloads the list; the now-playing panel follows
         // the list's first row on its next refresh.
@@ -198,6 +222,7 @@ public final class SonoruneApplication extends Application {
         background.runInBackgroundProperty().addListener((observable, was, is) -> updateTray());
         background.trayAvailableProperty().addListener((observable, was, is) -> updateTray());
         loadBackgroundSettings();
+        startAtLogin.load();
         services.addCardStatusListener(
                 status -> Platform.runLater(() -> cardSettings.statusChanged(status)));
         loadCardSettings();
@@ -305,6 +330,24 @@ public final class SonoruneApplication extends Application {
                         });
     }
 
+    /** Opens the third-party notices that ship with the installed app (ADR 0018). */
+    private void openNotices(Path file) {
+        BackgroundRunner.deliveringToFxThread(settingsWorker)
+                .run(
+                        "Opening the third-party notices",
+                        () -> {
+                            if (!Files.isRegularFile(file)) {
+                                throw new IOException(
+                                        "The third-party notices are missing: " + file);
+                            }
+                            return file.toUri().toString();
+                        },
+                        getHostServices()::showDocument,
+                        failure -> {
+                            // Already logged; nothing else to show.
+                        });
+    }
+
     private void updateTray() {
         if (background.isRunningInBackground()) {
             tray.show();
@@ -322,9 +365,17 @@ public final class SonoruneApplication extends Application {
                                 new LoadedBackground(
                                         services.loadBackgroundSettings(),
                                         SystemTrayIcon.isSupported()),
-                        loaded -> background.loaded(loaded.settings(), loaded.trayAvailable()),
+                        loaded -> {
+                            background.loaded(loaded.settings(), loaded.trayAvailable());
+                            if (startedAtLogin && background.showWindowAtStart(true)) {
+                                showWindow(); // not running in the background: open as usual
+                            }
+                        },
                         failure -> {
                             // Already logged; the defaults stay: off, and closing asks first.
+                            if (startedAtLogin) {
+                                showWindow(); // never leave Sonorune running out of sight
+                            }
                         });
     }
 
@@ -439,6 +490,14 @@ public final class SonoruneApplication extends Application {
         }
         if (type == BackgroundController.class) {
             return new BackgroundController(background);
+        }
+        if (type == StartAtLoginController.class) {
+            return new StartAtLoginController(startAtLogin);
+        }
+        if (type == AboutController.class) {
+            return new AboutController(
+                    AppVersion.current(),
+                    ThirdPartyNotices.expected().map(file -> () -> openNotices(file)));
         }
         if (type == GitHubCardController.class) {
             return new GitHubCardController(cardSettings);

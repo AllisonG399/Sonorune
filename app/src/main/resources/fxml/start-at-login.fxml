@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.scene.control.CheckBox?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.layout.VBox?>
+
+<!-- Starting at sign-in (ADR 0018), inside the settings section, under the background setting. -->
+<VBox xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1"
+      fx:controller="com.sonorune.app.ui.background.StartAtLoginController"
+      styleClass="setting">
+    <CheckBox fx:id="startAtLogin" text="Start Sonorune when I sign in to Windows"/>
+    <Label fx:id="note" styleClass="setting-note" wrapText="true"/>
+</VBox>
