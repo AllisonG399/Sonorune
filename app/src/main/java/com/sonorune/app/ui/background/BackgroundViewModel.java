@@ -156,6 +156,18 @@ public final class BackgroundViewModel {
         return note.getReadOnlyProperty();
     }
 
+    /**
+     * Decides whether the window opens at start, once the saved settings are {@link #loaded}.
+     * Started by Windows at sign-in (ADR 0018) while running in the background, Sonorune starts
+     * quietly in the system tray; every other start opens the window.
+     *
+     * @param startedAtLogin whether Windows started Sonorune at sign-in
+     * @return true to open the window
+     */
+    public boolean showWindowAtStart(boolean startedAtLogin) {
+        return !startedAtLogin || !isRunningInBackground();
+    }
+
     /** Whether Sonorune should stay in the tray now: the setting is on and there is a tray. */
     public boolean isRunningInBackground() {
         return runInBackground.get() && trayAvailable.get();

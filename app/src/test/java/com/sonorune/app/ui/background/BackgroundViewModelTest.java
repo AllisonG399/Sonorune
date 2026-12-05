@@ -53,6 +53,37 @@ class BackgroundViewModelTest {
         assertThat(viewModel.noteProperty().get()).isEqualTo(BackgroundViewModel.UNAVAILABLE_NOTE);
     }
 
+    // --- what starting does (ADR 0018) ---
+
+    @Test
+    void aNormalStartAlwaysOpensTheWindow() {
+        viewModel.loaded(BackgroundSettings.DEFAULTS.withRunInBackground(true), true);
+
+        assertThat(viewModel.showWindowAtStart(false)).isTrue();
+    }
+
+    @Test
+    void aStartAtSignInWhileRunningInTheBackgroundStaysInTheTray() {
+        viewModel.loaded(BackgroundSettings.DEFAULTS.withRunInBackground(true), true);
+
+        assertThat(viewModel.showWindowAtStart(true)).isFalse();
+    }
+
+    @Test
+    void aStartAtSignInOpensTheWindowWhenNotRunningInTheBackground() {
+        viewModel.loaded(BackgroundSettings.DEFAULTS, true);
+
+        assertThat(viewModel.showWindowAtStart(true)).isTrue();
+    }
+
+    @Test
+    void aStartAtSignInOpensTheWindowWithoutATray() {
+        // Without a tray there would be no way back to a hidden window.
+        viewModel.loaded(BackgroundSettings.DEFAULTS.withRunInBackground(true), false);
+
+        assertThat(viewModel.showWindowAtStart(true)).isTrue();
+    }
+
     // --- what closing does ---
 
     @Test
