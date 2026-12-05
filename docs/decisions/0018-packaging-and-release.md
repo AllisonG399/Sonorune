@@ -55,6 +55,10 @@ M10 turns Sonorune into something people install, not run from source: an instal
 - A GitHub Actions workflow, started by pushing a version tag (`v0.1.0`), builds the MSI on a Windows runner (installing WiX there) and attaches it with its SHA-256 checksum to a **draft** GitHub Release. The maintainer reviews and publishes it; nothing becomes public by itself.
 - Releases come from `main`: the maintainer merges `develop` into `main` and tags it (`RELEASING.md`).
 
+## Verification
+
+*Installed and checked by the maintainer on 2026-12-04, Windows 11* (`Sonorune-0.1.0.msi`, then a test `0.1.1` installer built with `-Pversion=0.1.1-SNAPSHOT`): the installer showed the MIT license and asked for permission ("Unknown publisher", as expected without signing); the Start menu group, desktop shortcut and icon appeared; the installed app showed the existing history and webhook URL and recorded new plays; the version line read 0.1.0 and the third-party notices opened; a second launch brought the open window forward; the tray worked; start at sign-in started Sonorune quietly in the tray after signing out and in; the 0.1.1 installer updated in place, keeping the history and the start-at-login setting; uninstalling removed the program and shortcuts and kept the data folder and the token.
+
 ## Consequences
 
 - Building an installer needs Windows and WiX Toolset 3.14; `./gradlew build` itself doesn't, so CI keeps working on Linux.
