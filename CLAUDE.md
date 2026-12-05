@@ -39,7 +39,7 @@ Guidance for Claude Code when working in this repository.
 | Logging | SLF4J + Logback: a rotating file in `logs/` in the data folder (1 MB per file, 14 days, 5 MB total) plus the console ([ADR 0013](docs/decisions/0013-logging.md)) |
 | Tests | JUnit Jupiter (JUnit 6 platform), Mockito (attached as a javaagent), AssertJ, JaCoCo |
 | Quality | Spotless with google-java-format **AOSP style (4-space indent)**, pinned to 1.28.0 (newer versions fail in Spotless). SpotBugs on main code only; any finding fails the build. Suppressions go in `config/spotbugs/exclude.xml` with a reason |
-| CI | GitHub Actions (`.github/workflows/ci.yml`: spotlessCheck + build on JDK 21), Dependabot weekly (targets `develop`) |
+| CI | GitHub Actions (`.github/workflows/ci.yml`: spotlessCheck + build on JDK 21; `.github/workflows/release.yml`: on a `v*` tag, the MSI and its SHA-256 on a draft release, ADR 0018), Dependabot weekly (targets `develop`) |
 | Packaging | jpackage |
 
 **Do not introduce** Spring/Spring Boot, a DI framework, an ORM, or a connection pool. Use plain constructor injection, wired by hand in the app module. Add a new third-party dependency only when it solves a real problem, and say why.

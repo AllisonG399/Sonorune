@@ -54,6 +54,9 @@ M10 turns Sonorune into something people install, not run from source: an instal
 
 - A GitHub Actions workflow, started by pushing a version tag (`v0.1.0`), builds the MSI on a Windows runner (installing WiX there) and attaches it with its SHA-256 checksum to a **draft** GitHub Release. The maintainer reviews and publishes it; nothing becomes public by itself.
 - Releases come from `main`: the maintainer merges `develop` into `main` and tags it (`RELEASING.md`).
+  - *How (step 8, 2026-12-04):* `.github/workflows/release.yml`. The **installer** job runs on `windows-latest` with read-only access. It checks that the tag is `v` plus the version in `gradle.properties` (no `-SNAPSHOT`) and that the tagged commit is on `main`. It installs WiX 3.14.1 from the official release zip, checked against a pinned SHA-256, runs `build` (all tests, on Windows) and `:app:jpackageMsi`, and checks that the committed `THIRD-PARTY-NOTICES.md` is current (ignoring the exact runtime version, which comes from the runner's JDK). It then writes `Sonorune-<version>.msi.sha256` in `sha256sum` format.
+  - The **release** job is the only one with write access. It creates the draft with the CHANGELOG's section for the version, plus install notes (the SmartScreen warning and the checksum), and attaches the two files. Run again for the same tag, it updates the draft; it refuses to touch a release that is already published.
+  - Started by hand ("Run workflow"), it only builds the installer as a downloadable artifact (kept 14 days), as a dry run; no release is created. The checks live in `.github/scripts/*.ps1`, so they can be run locally.
 
 ## Verification
 
