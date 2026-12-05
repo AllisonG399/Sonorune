@@ -148,3 +148,135 @@ val windowsIcon by tasks.registering(WindowsIconTask::class) {
     icon.set(layout.buildDirectory.file("packaging/sonorune.ico"))
 }
 
+// The installer's version: MSI needs plain numbers, so a -SNAPSHOT suffix is dropped.
+val packageVersion = project.version.toString().removeSuffix("-SNAPSHOT")
+val packagingDir = layout.buildDirectory.dir("jpackage")
+
+/** Sonorune's jars and every library it needs at runtime (JavaFX's Windows jars included). */
+val jpackageInput by tasks.registering(Sync::class) {
+    group = "packaging"
+    description = "Collects Sonorune's jars and libraries for jpackage."
+    from(tasks.jar)
+    from(configurations.runtimeClasspath)
+    into(packagingDir.map { it.dir("input") })
+}
+
+/**
+ * The JDK modules in Sonorune's own Java runtime. The first ones are what `jdeps` finds in the
+ * jars (`jdeps --ignore-missing-deps --print-module-deps --multi-release 21 *.jar` in
+ * build/jpackage/input); the rest are loaded indirectly, where jdeps can't see them.
+ */
+val runtimeModules = listOf(
+    // Found by jdeps:
+    "java.base", "java.desktop", "java.net.http", "java.scripting", "java.sql",
+    "jdk.httpserver", "jdk.jfr", "jdk.net", "jdk.security.auth", "jdk.unsupported",
+    // Loaded indirectly:
+    "jdk.crypto.ec", // elliptic-curve TLS for HTTPS (GitHub, covers): a security provider
+    "jdk.zipfs", // reading resources inside jars as a file system (Flyway's migrations)
+    "java.naming", // logback looks up optional JNDI classes while configuring itself
+    "java.management", // logback's and Flyway's optional management (JMX) support
+)
+
+val windowsOnly = providers.systemProperty("os.name").map { it.startsWith("Windows") }
+val jdk21 = javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(21) }
+    .map { it.metadata.installationPath }
+
+// jlink refuses to write into a folder that exists, and Gradle creates a task's output folder
+// before it runs: so the task's output is the parent, and jlink creates "runtime" inside it.
+val cleanRuntime by tasks.registering(Delete::class) {
+    delete(packagingDir.map { it.dir("jlink") })
+}
+
+/** A Java runtime trimmed to the modules above, so the installer stays small. */
+val jlinkRuntime by tasks.registering(Exec::class) {
+    group = "packaging"
+    description = "Builds Sonorune's trimmed Java runtime with jlink."
+    dependsOn(cleanRuntime)
+    onlyIf("packaging runs on Windows") { windowsOnly.get() }
+    val output = packagingDir.map { it.dir("jlink") }
+    inputs.property("modules", runtimeModules)
+    outputs.dir(output)
+    executable(jdk21.map { it.file("bin/jlink.exe").asFile.absolutePath }.get())
+    args(
+        "--add-modules", runtimeModules.joinToString(","),
+        "--strip-debug", "--no-header-files", "--no-man-pages",
+        "--compress=zip-6",
+        "--output", output.get().dir("runtime").asFile.absolutePath,
+    )
+}
+
+val cleanImage by tasks.registering(Delete::class) {
+    delete(packagingDir.map { it.dir("image") })
+}
+
+/** The ready-to-run app folder: Sonorune.exe, its runtime, and its jars. */
+val jpackageImage by tasks.registering(Exec::class) {
+    group = "packaging"
+    description = "Builds the Sonorune app folder with jpackage (Windows)."
+    dependsOn(cleanImage, jpackageInput, jlinkRuntime, windowsIcon)
+    onlyIf("packaging runs on Windows") { windowsOnly.get() }
+    val input = packagingDir.map { it.dir("input") }
+    val output = packagingDir.map { it.dir("image") }
+    inputs.dir(input)
+    inputs.dir(packagingDir.map { it.dir("jlink") })
+    inputs.property("version", packageVersion)
+    outputs.dir(output)
+    executable(jdk21.map { it.file("bin/jpackage.exe").asFile.absolutePath }.get())
+    args(
+        "--type", "app-image",
+        "--name", "Sonorune",
+        "--input", input.get().asFile.absolutePath,
+        "--main-jar", tasks.jar.get().archiveFileName.get(),
+        "--main-class", "com.sonorune.app.Launcher",
+        "--runtime-image", packagingDir.get().dir("jlink/runtime").asFile.absolutePath,
+        "--icon", windowsIcon.get().icon.get().asFile.absolutePath,
+        "--app-version", packageVersion,
+        "--vendor", "Allison Golden",
+        "--copyright", "Copyright (c) 2026 Allison Golden",
+        "--description", "Sonorune: your music listening history, kept on your computer",
+        "--java-options", "-Dfile.encoding=UTF-8",
+        "--dest", output.get().asFile.absolutePath,
+    )
+}
+
+val cleanInstaller by tasks.registering(Delete::class) {
+    delete(packagingDir.map { it.dir("installer") })
+}
+
+/**
+ * The Windows installer (ADR 0018): for all users, into C:\Program Files\Sonorune, well apart from
+ * each user's data folder (%LOCALAPPDATA%\Sonorune), with a fixed upgrade code so newer versions
+ * update in place. Needs the WiX Toolset 3.14.
+ */
+val jpackageMsi by tasks.registering(Exec::class) {
+    group = "packaging"
+    description = "Builds the Sonorune MSI installer with jpackage and WiX 3.14 (Windows)."
+    dependsOn(cleanInstaller, jpackageImage)
+    onlyIf("packaging runs on Windows") { windowsOnly.get() }
+    val output = packagingDir.map { it.dir("installer") }
+    inputs.dir(packagingDir.map { it.dir("image") })
+    outputs.dir(output)
+    executable(jdk21.map { it.file("bin/jpackage.exe").asFile.absolutePath }.get())
+    args(
+        "--type", "msi",
+        "--app-image", packagingDir.get().dir("image/Sonorune").asFile.absolutePath,
+        "--name", "Sonorune",
+        "--app-version", packageVersion,
+        "--vendor", "Allison Golden",
+        "--copyright", "Copyright (c) 2026 Allison Golden",
+        "--description", "Sonorune: your music listening history, kept on your computer",
+        "--about-url", "https://github.com/AllisonG399/Sonorune",
+        "--license-file", rootProject.file("LICENSE").absolutePath,
+        // Program Files (Windows asks for permission once per install or update). A per-user
+        // install to %LOCALAPPDATA%\Programs\Sonorune fails Windows Installer's ICE64 check with
+        // jpackage 21, which doesn't register the in-between "Programs" folder (ADR 0018).
+        "--install-dir", "Sonorune",
+        // Never change: it is how Windows knows a newer Sonorune replaces the installed one.
+        "--win-upgrade-uuid", "6696b4f3-9458-4f6c-b0b1-f6d8c889acb5",
+        "--win-menu", "--win-menu-group", "Sonorune",
+        "--win-shortcut",
+        "--dest", output.get().asFile.absolutePath,
+        "--verbose", // WiX's messages, for when a check fails (also in the release workflow's log)
+    )
+}
+

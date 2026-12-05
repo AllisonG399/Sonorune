@@ -57,6 +57,10 @@ The version is set once, in `gradle.properties` (`0.1.0-SNAPSHOT` while developi
 The installer is built on Windows with the JDK's `jlink` and `jpackage` and the WiX Toolset 3.14 ([ADR 0018](../decisions/0018-packaging-and-release.md)).
 
 - `./gradlew :app:windowsIcon` makes `app/build/packaging/sonorune.ico` from `images/logo.png`. Replace the PNG to change the icon.
+- `./gradlew :app:jpackageImage` builds `app/build/jpackage/image/Sonorune/`: `Sonorune.exe` with Sonorune's own Java runtime, trimmed by `jlink` to the modules in `runtimeModules` (`app/build.gradle.kts`). Run it straight from there to test the packaged app; use a separate data folder (see above) to keep your real history out of it.
+- `./gradlew :app:jpackageMsi` builds `app/build/jpackage/installer/Sonorune-<version>.msi` (needs the WiX Toolset 3.14). It installs for all users to `C:\Program Files\Sonorune`. The installer version drops `-SNAPSHOT`.
+- **When a library changes**, check the runtime modules: run `jdeps --ignore-missing-deps --print-module-deps --multi-release 21 *.jar` in `app/build/jpackage/input` and add anything new to `runtimeModules`. Modules loaded only indirectly (TLS, `jdk.zipfs`, logback's optional ones) are listed there with a reason. A missing one shows as `NoClassDefFoundError` or a TLS failure in the packaged app's log.
+- These tasks run only on Windows and aren't part of `./gradlew build`.
 
 ## Tests
 
