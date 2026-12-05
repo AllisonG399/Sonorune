@@ -14,6 +14,10 @@ M10 turns Sonorune into something people install, not run from source: an instal
 **Installer**
 
 - **Windows only, as an MSI** built by `jpackage` (Java 21) with WiX Toolset 3.14 (decided by the maintainer, 2026-12-04). macOS and Linux packages can come later, built on their own systems by the release workflow; they aren't offered untested.
+  - *WiX 3 although it is out of support (recorded 2026-12-04, at the maintainer's question):* the WiX maintainers (FireGiant) ended community security fixes for WiX v3 and v4 on 2025-02-06, and for v5 in February 2026; newer major versions exist. We stay on WiX 3.14.1 for now:
+    - **jpackage 21 only works with WiX 3.** Support for WiX v4 and v5 came with jpackage in JDK 24 (JDK-8319457), with no backport to JDK 21 found.
+    - **The risk is small.** WiX is a build tool here: it runs only on the build machine or GitHub's runner, on files from this repository, and isn't part of what users install. Installing, updating, and uninstalling are done by Windows Installer, which Windows Update keeps patched. Sonorune builds a plain MSI and doesn't use WiX's "Burn" setup bundles, where recent WiX v3 vulnerabilities were reported. The release workflow downloads exactly WiX 3.14.1 and checks it against a pinned SHA-256.
+    - **When this changes:** when Sonorune moves to the next Java LTS (Java 25), whose jpackage supports newer WiX, switch WiX with it, and re-run the install checklist (`RELEASING.md`). Running jpackage from a newer JDK only for packaging was possible but not worth the risk right before the first release.
 - **Version 0.1.0**, the first public release. The version comes from `gradle.properties`; development builds are `x.y.z-SNAPSHOT`, and the installer uses the numeric `x.y.z`, as MSI requires.
 - **For all users, in `C:\Program Files\Sonorune`** (`--install-dir Sonorune`). Windows asks for permission ("Do you want to allow this app to make changes?") once per install or update. The program is kept well apart from each user's *data* folder, `%LOCALAPPDATA%\Sonorune`: an uninstall removes the install folder, and the two must never be the same.
   - *Changed during M10 (2026-12-04):* the first plan was a per-user install to `%LOCALAPPDATA%\Programs\Sonorune`, without administrator rights. `jpackage` 21 doesn't register the in-between `Programs` folder for removal, so Windows Installer's ICE64 check rejects that installer. A per-user install one level deep (`%LOCALAPPDATA%\Sonorune App`) would build, but would sit right next to the data folder `%LOCALAPPDATA%\Sonorune` under a confusingly similar name. The maintainer chose Program Files.
@@ -65,6 +69,7 @@ M10 turns Sonorune into something people install, not run from source: an instal
 ## Consequences
 
 - Building an installer needs Windows and WiX Toolset 3.14; `./gradlew build` itself doesn't, so CI keeps working on Linux.
+- The installer is built with a WiX version that no longer gets community security fixes, until the move to Java 25 (see above).
 - `Sonorune.exe` (jpackage's launcher) starts the app as a second `Sonorune` process that owns the window; closing the app ends both.
 - The installer includes a Java runtime (tens of megabytes); in return, users install nothing else.
 - Unsigned installers get a SmartScreen warning until signing is added.
