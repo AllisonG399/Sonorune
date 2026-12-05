@@ -1,0 +1,172 @@
+name: Release
+
+# Builds the Windows installer and attaches it to a DRAFT GitHub Release (ADR 0018, RELEASING.md).
+# Nothing becomes public by itself: the maintainer reviews the draft and publishes it.
+#
+# - Pushing a tag v<version> (from main) builds the release.
+# - Running it by hand ("Run workflow") only builds the installer as a downloadable artifact, as a
+#   dry run; no release is created.
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+# Never two runs for the same tag at once; never cancel a release half-way.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  # WiX Toolset 3.14.1, which jpackage 21 needs for MSI. The download is checked against this
+  # SHA-256 before it is used (the official release asset, checked 2026-12-04).
+  WIX_URL: https://github.com/wixtoolset/wix3/releases/download/wix3141rtm/wix314-binaries.zip
+  WIX_SHA256: 6ac824e1642d6f7277d0ed7ea09411a508f6116ba6fae0aa5f2c7daa2ff43d31
+
+jobs:
+  installer:
+    name: Build the Windows installer
+    runs-on: windows-latest
+    timeout-minutes: 40
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # to check that the tag is on main
+
+      - name: Check the version
+        id: version
+        shell: pwsh
+        env:
+          TAG: ${{ github.event_name == 'push' && github.ref_name || '' }}
+        run: |
+          $version = ./.github/scripts/release-version.ps1 -Tag $env:TAG
+          "version=$version" >> $env:GITHUB_OUTPUT
+          "Installer version: $version"
+
+      - name: Check that the tag is on main
+        if: github.event_name == 'push'
+        shell: pwsh
+        run: |
+          git merge-base --is-ancestor $env:GITHUB_SHA origin/main
+          if ($LASTEXITCODE -ne 0) {
+            "::error::Releases come from main: merge develop into main and tag main (RELEASING.md)."
+            exit 1
+          }
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v6
+
+      - name: Install WiX Toolset 3.14.1
+        shell: pwsh
+        run: |
+          $zip = Join-Path $env:RUNNER_TEMP "wix314-binaries.zip"
+          Invoke-WebRequest -Uri $env:WIX_URL -OutFile $zip
+          $hash = (Get-FileHash $zip -Algorithm SHA256).Hash
+          if ($hash -ne $env:WIX_SHA256) { throw "WiX download doesn't match its checksum: $hash" }
+          $dir = Join-Path $env:RUNNER_TEMP "wix"
+          Expand-Archive -Path $zip -DestinationPath $dir
+          $dir >> $env:GITHUB_PATH
+
+      # The same checks as CI, on Windows this time.
+      - name: Build and test
+        run: .\gradlew.bat build
+
+      - name: Build the installer
+        run: .\gradlew.bat :app:jpackageMsi
+
+      - name: Check the third-party notices are committed
+        shell: pwsh
+        run: ./.github/scripts/check-notices.ps1
+
+      - name: Write the checksum
+        shell: pwsh
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          $msi = "app/build/jpackage/installer/Sonorune-$env:VERSION.msi"
+          if (-not (Test-Path $msi)) { throw "No installer at $msi" }
+          $hash = (Get-FileHash $msi -Algorithm SHA256).Hash.ToLowerInvariant()
+          # The format sha256sum -c reads: "<hash>  <file name>".
+          "$hash  Sonorune-$env:VERSION.msi" | Out-File -Encoding ascii "$msi.sha256"
+          "SHA-256: $hash"
+
+      - name: Upload the installer
+        uses: actions/upload-artifact@v7
+        with:
+          name: installer
+          path: |
+            app/build/jpackage/installer/*.msi
+            app/build/jpackage/installer/*.msi.sha256
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Upload reports
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: reports
+          path: |
+            **/build/reports/
+            **/build/test-results/
+          if-no-files-found: ignore
+          retention-days: 14
+
+  release:
+    name: Attach to a draft release
+    needs: installer
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # The only job that can write: it creates the draft and uploads two files to it.
+    permissions:
+      contents: write
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Download the installer
+        uses: actions/download-artifact@v8
+        with:
+          name: installer
+          path: dist
+
+      - name: Write the release notes
+        shell: pwsh
+        env:
+          VERSION: ${{ needs.installer.outputs.version }}
+        run: |
+          $sha = (Get-Content "dist/Sonorune-$env:VERSION.msi.sha256").Split(' ')[0]
+          ./.github/scripts/release-notes.ps1 -Version $env:VERSION -Sha256 $sha -Out notes.md
+
+      - name: Create or update the draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+          VERSION: ${{ needs.installer.outputs.version }}
+        run: |
+          files=("dist/Sonorune-$VERSION.msi" "dist/Sonorune-$VERSION.msi.sha256")
+          if draft=$(gh release view "$TAG" --json isDraft --jq .isDraft 2>/dev/null); then
+            if [ "$draft" != "true" ]; then
+              echo "::error::Release $TAG is already published; a published release is never changed."
+              exit 1
+            fi
+            gh release edit "$TAG" --notes-file notes.md
+            gh release upload "$TAG" "${files[@]}" --clobber
+          else
+            gh release create "$TAG" "${files[@]}" --draft --verify-tag \
+              --title "Sonorune $VERSION" --notes-file notes.md
+          fi
+          echo "Draft release $TAG is ready for review."
