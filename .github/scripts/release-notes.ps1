@@ -1,12 +1,13 @@
 <#
 .SYNOPSIS
-    Writes the release notes: the version's CHANGELOG section, then how to install.
+    Writes the release notes: the version's CHANGELOG summary, then how to install.
 #>
 param(
     [Parameter(Mandatory = $true)][string]$Version,
     [Parameter(Mandatory = $true)][string]$Sha256,
     [Parameter(Mandatory = $true)][string]$Out,
-    [string]$Changelog = "CHANGELOG.md"
+    [string]$Changelog = "CHANGELOG.md",
+    [string]$Repository = "AllisonG399/Sonorune"
 )
 $ErrorActionPreference = "Stop"
 
@@ -23,6 +24,13 @@ foreach ($line in Get-Content $Changelog -Encoding UTF8) {
 $text = ($section -join "`n").Trim()
 if (-not $text) {
     throw "CHANGELOG.md has no section '## [$Version]'. Add it before tagging; see RELEASING.md."
+}
+# The summary for users comes before the section's first "###" heading; the detailed list after it
+# stays in the changelog. Without a summary, the whole section is used.
+$summary = ($text -split '(?m)^### ', 2)[0].Trim()
+if ($summary) {
+    $text = $summary + "`n`nThe full list of changes is in the [changelog](https://github.com/" +
+        $Repository + "/blob/v$Version/CHANGELOG.md)."
 }
 
 $msi = "Sonorune-$Version.msi"
