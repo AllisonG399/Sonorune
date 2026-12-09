@@ -17,10 +17,10 @@ jackson = "3.3.0"
 java-keyring = "1.0.4"
 # Writes the "start at login" value in the Windows registry (ADR 0018). Already bundled through
 # java-keyring; kept at the version java-keyring brings. LGPL 2.1 or Apache 2.0.
-jna = "5.13.0"
+jna = "5.19.1"
 
 # Build tooling
-spotless = "8.9.0"
+spotless = "8.12.0"
 # 1.28.0 is the default bundled with Spotless 8.9; newer releases fail inside Spotless on JDK 21.
 google-java-format = "1.28.0"
 spotbugs-plugin = "6.5.15"
