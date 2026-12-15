@@ -2,6 +2,10 @@
 
 A local-first, open-source music listening tracker for desktop, built with Java and JavaFX. Tracks listening history through Web Scrobbler and stores it locally.
 
+<img src="docs/images/sonorune-cover.png" alt="The Sonorune window showing the song playing now and the five most recent plays" width="600">
+
+**Sonorune tracks what you listen to on YouTube Music, stores it locally in SQLite, and keeps a "currently listening" card on your GitHub profile up to date. No account, no subscription.**
+
 ## What it does
 
 [Web Scrobbler](https://github.com/web-scrobbler/web-scrobbler) (a browser extension) detects what you're playing on YouTube Music and sends webhook events to a small HTTP receiver that Sonorune runs on your own machine (`127.0.0.1` only). Sonorune saves each completed play to a local SQLite database and shows your **five most recently played songs** with album artwork, title, artist, and album.
